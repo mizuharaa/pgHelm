@@ -67,8 +67,8 @@ export class DispatchFailure extends Error {
     this.sqlstate = /^[0-9A-Z]{5}$/.test(code) ? code : 'XX000';
     this.availability = /^(08|57P0[123]$|53300$|ECONN|EPIPE$|ETIMEDOUT$|ENET|EHOST)/.test(code)
       || (error instanceof Error && /connection (terminated|closed)|client.*not queryable/i.test(error.message));
-    this.fatal = stage === 'binding' || (stage === 'receive' && code === '54000')
-      || (error instanceof Error && error.message === 'SOURCE_CONTENT_CONFLICT');
+    this.fatal = (stage === 'receive' && code === '54000')
+      || (error instanceof Error && ['SOURCE_BINDING_MISMATCH', 'SOURCE_CONTENT_CONFLICT'].includes(error.message));
     this.fingerprint = createHash('sha256').update(`${window}:${stage}:${this.sqlstate}`).digest('hex').slice(0, 24);
   }
 }

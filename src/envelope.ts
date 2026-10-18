@@ -5,7 +5,7 @@ const key = z.string().min(1).refine(value => Buffer.byteLength(value, 'utf8') <
 const schema = z.object({
   jobId: z.uuid(), jobType: z.literal('demo.text'), schemaVersion: z.literal(1),
   idempotencyScope: key, idempotencyKey: key, groupingKey: key.optional(),
-  createdAt: z.iso.datetime(), payload: z.object({ text: z.string() }).passthrough(),
+  createdAt: z.iso.datetime().refine(value => !value.startsWith('0000-')), payload: z.object({ text: z.string() }).passthrough(),
 }).passthrough();
 export type Envelope = z.infer<typeof schema>;
 

@@ -40,6 +40,18 @@ it('runs compiled CLI provisioning, publication, tick, restart, safe logs and gr
   const quarantined = await run('dispatch-once');
   expect(quarantined.stdout + quarantined.stderr).not.toContain(secret);
   expect(JSON.parse(quarantined.stdout.trim())).toMatchObject({ quarantined: 1 });
+  await expect(run('dispatch-init', { SHARD_COUNT: '32' })).rejects.toMatchObject({
+    code: 1, stdout: expect.stringContaining('ENGINE_CONFIG_MISMATCH'),
+  });
+  await expect(run('dispatch-init', { SOURCE_GENERATION: randomUUID() })).rejects.toMatchObject({
+    code: 1, stdout: expect.stringContaining('Existing queue cannot be adopted'),
+  });
+  const badLogin = new URL(container!.getConnectionUri());
+  badLogin.username = secret;
+  const failed = await run('publish-demo', { DATABASE_URL: badLogin.toString() }).catch(error => error as { stdout: string; stderr: string; code: number });
+  expect(failed).toMatchObject({ code: 1 });
+  expect(JSON.parse(failed.stdout.trim())).toMatchObject({ sqlstate: '28P01' });
+  expect(failed.stdout + failed.stderr).not.toContain(secret);
   await expect(run('dispatch-once', { SOURCE_GENERATION: randomUUID() })).rejects.toMatchObject({ code: 1 });
   await expect(run('smoke', { QUEUE_NAME: config.queue, DISPATCH_QUEUE: 'other_dispatch' })).rejects.toMatchObject({ code: 1 });
   await expect(run('migrate', { QUEUE_NAME: config.queue, DISPATCH_QUEUE: 'other_dispatch' })).rejects.toMatchObject({ code: 1 });
@@ -89,12 +101,15 @@ async function receipts(generation: string) {
 it('atomically stages a complete batch and restart cannot create duplicate jobs', async () => {
   const config = await source();
   const jobs = [envelope(), envelope(), envelope()];
+  jobs[0]!.createdAt = '2026-10-18T12:00:00.123456Z';
   const ids = [];
   for (const job of jobs) ids.push(await publish(config.queue, JSON.stringify(job)));
   const tickId = await tick(config.queue);
   expect(await dispatchOnce(pool, config)).toMatchObject({ status: 'committed', received: 3, accepted: 3 });
   expect((await receipts(config.generation)).map((r) => r.msg_id)).toEqual(ids);
   expect((await pool.query('SELECT job_id FROM pghelm.job WHERE job_id = ANY($1::uuid[])', [jobs.map(j => j.jobId)])).rowCount).toBe(3);
+  expect((await pool.query(`SELECT to_char(producer_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created
+    FROM pghelm.job WHERE job_id=$1`, [jobs[0]!.jobId])).rows).toEqual([{ created: jobs[0]!.createdAt }]);
   expect((await pool.query('SELECT last_tick, current_batch FROM pgque.get_consumer_info($1,$2)', [config.queue, config.consumer])).rows)
     .toEqual([{ last_tick: tickId, current_batch: null }]);
   expect(await dispatchOnce(pool, config)).toMatchObject({ status: 'idle', received: 0 });
@@ -140,6 +155,7 @@ it('durably quarantines malformed, null, unsupported, oversized, deep, and non-j
     [JSON.stringify(envelope()), 'default', 'unsupported_event_type'],
     [JSON.stringify({ ...envelope(), schemaVersion: 2 }), 'pghelm.job', 'unsupported_envelope'],
     [JSON.stringify({ ...envelope(), createdAt: '0000-01-01T00:00:00Z' }), 'pghelm.job', 'unsupported_envelope'],
+    [JSON.stringify({ ...envelope(), createdAt: `2026-10-18T12:00:00.${'1'.repeat(150)}Z` }), 'pghelm.job', 'input_conversion_22007'],
     [JSON.stringify({ ...envelope(), idempotencyKey: randomUUID().repeat(90) }), 'pghelm.job', 'unsupported_envelope'],
     [JSON.stringify({ ...envelope(), groupingKey: '界'.repeat(100) }), 'pghelm.job', 'unsupported_envelope'],
     [`${base},"extra":"\\u0000"}`, 'pghelm.job', 'jsonb_conversion_22P05'],

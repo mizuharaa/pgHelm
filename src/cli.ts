@@ -71,8 +71,23 @@ async function main() {
 }
 main().catch((error: unknown) => {
   // Database messages/details can contain raw input; only safe structured diagnostics leave this boundary.
+  const safeMessages = new Set([
+    'Unknown command', 'ENGINE_CONFIG_MISMATCH', 'SOURCE_BINDING_MISMATCH',
+    'Use an explicit local pghelm database URL without query parameters',
+    'Invalid configuration: set DATABASE_URL and valid queue, consumer, and pool bounds',
+    'Smoke and dispatch queue/consumer names must differ',
+    'Invalid dispatcher configuration: explicit SOURCE_GENERATION and bounded settings required',
+    'Existing queue cannot be adopted; preserve it for operator reconciliation',
+    'Existing queue has no expected consumer; refusing automatic cursor recreation',
+    'Smoke cannot consume a registered dispatcher queue',
+    'Demo count must be within the configured bounded range',
+    'Expected consumer missing; explicitly provision before enabling producers',
+    'Ticker requires autovacuum=on', 'Normal subscription required',
+  ]);
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
   logger.error(error instanceof DispatchFailure
     ? { stage: error.stage, window: error.window, sqlstate: error.sqlstate, fingerprint: error.fingerprint }
-    : { error: 'configuration_or_database_failure' }, 'Command failed');
+    : { error: error instanceof Error && safeMessages.has(error.message) ? error.message : 'configuration_or_database_failure',
+      sqlstate: /^[0-9A-Z]{5}$/.test(code) ? code : undefined }, 'Command failed');
   process.exitCode = 1;
 });

@@ -95,11 +95,15 @@ Boundaries: one durable primary; no disk-loss, replica-failover or production pr
 
 ### Resource and recovery runbook
 
-The maximum receive limit is 1,000 events and supported raw payload size is 64KiB each. That is 62.5MiB raw input before driver, JavaScript and database overhead. Trusted direct PgQue producers must enforce payload bounds: receive materializes rows before this application can quarantine oversized text. The 10-second transaction timeout is a safety ceiling, not a throughput promise. Statement/lock timeouts also apply. Polling is sequential and uses a bounded pool.
+The configured validation ceilings are 1,000 events and 64KiB per raw payload. Their combination is not a demonstrated operating capacity: the measured maximum workload did not commit, and a safe sustained operating envelope is unmeasured. That combination is 62.5MiB raw input before driver, JavaScript and database overhead. Trusted direct PgQue producers must enforce payload bounds: receive materializes rows before this application can quarantine oversized text. The 10-second transaction timeout is a safety ceiling, not a throughput promise. Statement/lock timeouts also apply. Polling is sequential and uses a bounded pool.
 
 Provisioning sets ticker_max_count to half the configured batch limit (minimum 1, maximum 500). This triggers ticking; it does not cap a snapshot window. Multiple producers or a ticker outage can exceed the receive ceiling.
 
 For overflow: stop/reduce producers, restore the coordinated ticker, inspect retained batch/window and database resources. A configured limit below 1,000 may be explicitly raised up to 1,000; it cannot fall below the provisioning limit. Future ticker changes cannot split an existing oversized batch. A window above 1,000 has no implemented recovery path in this slice: preserve it and request a separately reviewed higher-budget or streaming protocol. Never manually ack, drop the queue, reposition the cursor or delete receipts to force progress.
+
+For transaction/statement timeout or resource exhaustion within the event-count ceiling: stop the halted dispatcher, preserve its window and inspect PostgreSQL errors, lock waits, disk and temporary-file usage. Do not blindly restart three-failure poison windows. Raising MAX_BATCH_EVENTS does not fix a time or memory budget, and changing future ticks cannot shrink the existing window. Remove an independently diagnosed transient cause, or require a separately reviewed resource-budget/streaming change before retrying. There is no automatic recovery for a persistently over-budget window. The default ticker threshold of 500 is not a measured safe batch capacity.
+
+The first stress payload repeated `x` and was highly compressible; the follow-up includes random-byte base64 text and measures receive separately from staging. Neither test establishes worst-case memory/storage behavior. Current SQL sends raw payload parameters back to PostgreSQL up to five times per event and performs repeated jsonb conversions. This overhead remains; optimization is deferred until measured and reviewed, without changing the atomic handoff protocol.
 
 Do not change source identity, shard count or cursor position administratively while dispatch runs. Numeric/OID reuse and an administrator deliberately restoring matching metadata are outside this identity check's threat model. For a missing/recreated source, preserve old data and reconcile it explicitly; a new generation only provisions a newly created queue. Upstream administrative cursor repositioning can retain the same IDs and is forbidden.
 
@@ -114,10 +118,11 @@ GRANT USAGE ON SCHEMA pghelm TO pghelm_dispatch_runtime;
 GRANT SELECT ON pghelm.engine, pghelm.source TO pghelm_dispatch_runtime;
 GRANT SELECT, INSERT ON pghelm.job, pghelm.ingress_event TO pghelm_dispatch_runtime;
 GRANT USAGE ON SEQUENCE pghelm.ingest_seq TO pghelm_dispatch_runtime;
+-- Illustrative cap only: NOT validated against maximum receive tuplestores.
 ALTER ROLE pghelm_dispatch_runtime SET temp_file_limit = '64MB';
 ```
 
-Assign the role to a separately provisioned login. PostgreSQL role defaults are applied at login; `SET ROLE` alone does not apply role GUC defaults. Configure temp_file_limit for the actual login or connection policy. PgQue reader privileges are broad and this is not tenant isolation. All ingestion principals are trusted to use the advisory protocol; these grants do not prevent a malicious principal bypassing it. Provisioning/migrations and producer/ticker roles need their own privileges.
+Assign the role to a separately provisioned login. PostgreSQL role defaults are applied at login; `SET ROLE` alone does not apply role GUC defaults. Configure temp_file_limit for the actual login or connection policy after measuring workload-specific usage. The 64MB example is untested for maximum windows; the fault suite proves a real forced-sort resource failure rolls back and halts, not that this cap accommodates receive's nested tuplestores. PgQue reader privileges are broad and this is not tenant isolation. All ingestion principals are trusted to use the advisory protocol; these grants do not prevent a malicious principal bypassing it. Provisioning/migrations and producer/ticker roles need their own privileges.
 
 ## H. What to understand
 
@@ -125,7 +130,7 @@ Assign the role to a separately provisioned login. PostgreSQL role defaults are 
 
 **Visibility versus sequence:** producer A can allocate event 10 and stay uncommitted while B commits event 11. PgQue's snapshots can expose 11 first and 10 later. We sort only inside a received batch and assign local ingestion order behind the gate; we never skip 10 by treating event IDs as a commit-order cursor. Strict producer FIFO is not claimed.
 
-**Savepoints:** malformed JSON can abort a PostgreSQL transaction unless isolated. Our per-event savepoint contains only read-only conversion/lookups, then releases before inserting. Only three demonstrated input-conversion SQLSTATEs quarantine; timeouts and resource failures roll back the whole batch. This avoids accumulating write subtransactions per event.
+**Savepoints:** malformed input can abort a PostgreSQL transaction unless isolated. Our per-event savepoint contains only read-only jsonb/timestamp conversion and lookups, then releases before inserting. PostgreSQL returns its validated timestamp as text, preserving microseconds without a JavaScript Date conversion; the INSERT uses that normalized value. Demonstrated input-conversion SQLSTATEs 22P02, 22P05, 22003 and 22007 quarantine; timeouts and resource failures roll back the whole batch. This avoids accumulating write subtransactions per event.
 
 ## I. Verify locally
 

@@ -88,10 +88,14 @@ async function stageMessage(client: PoolClient, config: DispatchConfig, binding:
   if (reason === null && parsed.value) {
     const job = parsed.value;
     jobId = job.jobId.toLowerCase();
+    let createdAt: string | undefined;
     await client.query('SAVEPOINT input_validation');
     try {
       // Original text is canonicalized only by PostgreSQL, never by JavaScript's number parser.
-      const exact = await client.query<{ supported: boolean }>("SELECT ($1::jsonb->'schemaVersion')='1'::jsonb AS supported", [message.payload]);
+      const exact = await client.query<{ supported: boolean; created_at: string }>(`SELECT
+        ($1::jsonb->'schemaVersion')='1'::jsonb AS supported,
+        (($1::jsonb->>'createdAt')::timestamptz)::text AS created_at`, [message.payload]);
+      createdAt = exact.rows[0]!.created_at;
       if (!exact.rows[0]?.supported) reason = 'unsupported_schema_version';
       else {
         const matches = await client.query<{ identical: boolean }>(`SELECT job_id=$1::uuid AND idempotency_scope=$2
@@ -104,18 +108,18 @@ async function stageMessage(client: PoolClient, config: DispatchConfig, binding:
       }
     } catch (error) {
       const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-      if (!['22P02', '22P05', '22003'].includes(String(code))) throw error;
+      if (!['22P02', '22P05', '22003', '22007'].includes(String(code))) throw error;
       await client.query('ROLLBACK TO SAVEPOINT input_validation');
-      reason = `jsonb_conversion_${String(code)}`;
+      reason = code === '22007' ? 'input_conversion_22007' : `jsonb_conversion_${String(code)}`;
     }
     await client.query('RELEASE SAVEPOINT input_validation');
     if (reason === null && disposition === 'accepted') {
       const shard = createHash('sha256').update(job.groupingKey ?? jobId, 'utf8').digest().readUInt32BE(0) % binding.shard_count;
       await client.query(`INSERT INTO pghelm.job(job_id,idempotency_scope,idempotency_key,job_type,schema_version,
         grouping_key,shard_count,routing_version,shard_id,producer_created_at,envelope)
-        VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,($9::jsonb->>'createdAt')::timestamptz,$9::jsonb)`,
+        VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,$10::timestamptz,$9::jsonb)`,
       [jobId, job.idempotencyScope, job.idempotencyKey, job.jobType, job.groupingKey ?? null,
-        binding.shard_count, binding.routing_version, shard, message.payload]);
+        binding.shard_count, binding.routing_version, shard, message.payload, createdAt]);
     }
   }
   if (reason !== null) { disposition = 'quarantined'; jobId = null; }

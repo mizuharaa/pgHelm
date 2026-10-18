@@ -6,7 +6,7 @@ PgQue batches now transfer into a durable execution inbox in one PostgreSQL tran
 
 ## B. Why this design
 
-One package and the existing pg/Zod/Pino dependencies are sufficient. A transaction-scoped advisory gate serializes logical dispatchers before the next SQL statement; a busy process skips instead of concurrently operating PgQue's normal consumer. Source identity includes a generation UUID, upstream queue/subscription/consumer IDs and queue relation OID, so ordinary deletion/recreation cannot silently move the cursor. Checking private upstream metadata is read-only and tied to the pinned PgQue commit; no private upstream writes were added.
+One package and the existing pg/Zod/Pino dependencies are sufficient. The user-approved final repair supersedes the historical Slice2 plan's1000 default with500 for new sources; the1000 ceiling and atomic handoff protocol are unchanged. A transaction-scoped advisory gate serializes logical dispatchers before the next SQL statement; a busy process skips instead of concurrently operating PgQue's normal consumer. Source identity includes a generation UUID, upstream queue/subscription/consumer IDs and queue relation OID, so ordinary deletion/recreation cannot silently move the cursor. Checking private upstream metadata is read-only and tied to the pinned PgQue commit; no private upstream writes were added.
 
 The inbox uses immutable jobs and source receipts. Retaining original JSON text makes quarantine and replay auditable; PostgreSQL jsonb comparison preserves large numbers that JavaScript would round. This costs storage: successful input is retained in both raw receipt and parsed job. No storage-reduction claim follows from using append-oriented tables.
 
@@ -47,40 +47,52 @@ Jobs and receipts commit with acknowledgment or roll back together. Runtime writ
 - `src/db.ts`, `src/smoke.ts`: transaction error handling and protection against smoke consuming a registered dispatch source.
 - `tests/helpers/commit-proxy.ts`: real PostgreSQL protocol COMMIT-response-loss injection.
 - `tests/integration/dispatcher.test.ts`, `dispatcher-chaos.test.ts`, `dispatcher-bounds.test.ts`: correctness, CLI, fault and resource/permission tests.
-- `tests/integration/migrations.test.ts`, `tests/unit/dispatcher.test.ts`: transaction and classification/configuration regressions.
+- `tests/integration/dispatcher-timeout.test.ts`, `tests/integration/migrations.test.ts`, `tests/unit/dispatcher.test.ts`: inherited-timeout, transaction and classification/configuration regressions.
 - `AGENTS.md`, `README.md`, `docs/slice-2-plan.md`, `docs/slice-2-smoke.md`, this report and `docs/review-log.md`: scope, workflow, operating instructions and review evidence.
 
 No dependency added by this slice. Unrelated pre-existing package.json/pnpm-lock.yaml edits adding typecheck were preserved and excluded from implementation commits; final proof uses a clean candidate worktree with the committed manifest.
 
 ## F. Executed verification
 
-Final proof ran on candidate `67b8297` in `C:\Users\Khang\pw\pghelm-slice2-verify`, using the committed dependency manifest and frozen lockfile. All **87 tests across nine files passed**, with 71 integration cases, 16 unit cases and zero skipped. Vitest reported 126.51s; command duration was 128.698s. This is test duration, not a throughput benchmark.
+Final proof ran on code candidate `9dffd5b` in `C:\Users\Khang\pw\pghelm-slice2-verify`, using committed dependencies and the frozen lockfile. **91/91 tests passed across ten files:** 75 integration cases and 16 unit cases, zero skipped. Vitest reported 106.82s; the test command took 107.686s. These are verification durations, not a throughput benchmark.
 
 | Command | Observed result | Exit |
 |---|---|---|
-| `pnpm install --frozen-lockfile` | Committed dependencies installed, 1.204s | 0 |
-| `pnpm typecheck` | Strict TypeScript, no diagnostics | 0 |
-| `pnpm lint` | No diagnostics | 0 |
+| `pnpm install --frozen-lockfile` | Committed dependencies installed | 0 |
+| `pnpm typecheck` | No TypeScript diagnostics | 0 |
+| `pnpm lint` | No lint diagnostics | 0 |
 | `pnpm build` | Runtime and CLI emitted | 0 |
-| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-2.json` | 87 passed; 9 files; zero failures/skips | 0 |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-2.json` | 91 passed, 10 files, zero failures/skips | 0 |
 | `git diff --check` | No whitespace errors | 0 |
 
-Raw evidence: [test results](evidence/slice-2-tests.json), [commands and output](evidence/slice-2-commands.json). Dispatcher coverage includes 12 functional/CLI, 16 chaos and eight bounds/order/permission cases. Remaining cases cover pinned PgQue, migrations, configuration and scheduler behavior. These are not 87 distributed-worker tests. Windows CLI shutdown raises the registered SIGTERM event through IPC; native POSIX signal delivery is not claimed.
+Raw evidence: [test results](evidence/slice-2-tests.json), [commands and output](evidence/slice-2-commands.json). Dispatcher coverage includes 12 functional/CLI cases, 16 chaos cases, nine bounds/order/permission cases and three inherited-timeout cases. Remaining cases cover pinned PgQue, migrations, configuration and scheduler behavior. Windows CLI shutdown raises its registered SIGTERM event through IPC; native POSIX signal delivery is not claimed.
 
 | Payload | Events | Outcome | Allocation / receive / staging (ms) | Total (ms) | Validations | RSS before / sampled peak (bytes) |
 |---|---:|---|---|---:|---:|---|
-| small-1000, 320B | 1000 | committed | 7 / 20 / 9352 | 9414 | 1000 | 118067200 / 137629696 |
-| default-4k, 4096B | 500 | committed | 7 / 25 / 4527 | 4587 | 500 | 92602368 / 106045440 |
-| compressible, 65536B | 1000 | server_verified_transaction_timeout_atomic_rollback_25P04 | 6 / 291 / 9700 | 10016 | 64 | 104828928 / 232366080 |
-| incompressible, 65536B | 1000 | server_verified_transaction_timeout_atomic_rollback_25P04 | 6 / 373 / 9613 | 10031 | 63 | 88428544 / 227135488 |
+| small-1000, 320 B | 1000 | committed | 4 / 13 / 5157 | 5201 | 1000 | 117137408 / 141926400 |
+| default-small, 320 B | 500 | committed | 4 / 7 / 2346 | 2378 | 500 | 142860288 / 151875584 |
+| default-4k, 4096 B | 500 | committed | 3 / 18 / 2803 | 2845 | 500 | 150577152 / 158744576 |
+| compressible, 65536 B | 1000 | server_verified_transaction_timeout_atomic_rollback_25P04 | 3 / 244 / 9749 | 10012 | 71 | 152838144 / 252674048 |
+| incompressible, 65536 B | 1000 | server_verified_transaction_timeout_atomic_rollback_25P04 | 5 / 425 / 9561 | 10022 | 67 | 92086272 / 228016128 |
 
-Both smaller workloads must commit for their tests to pass. Both maximum-payload workloads received all 1,000 events, then reached a backend-PID-matched PostgreSQL transaction timeout; assertions verified unchanged cursor and zero durable jobs/receipts. The 10-second timeout was not relaxed. Sampled validation XID locks were one, including events 64, 65, 128, 500 and 1,000 in the successful small case; a deliberately writing savepoint held two. PostgreSQL 17's `pg_stat_slru` row is named `subtransaction`; all reported counter deltas were zero for these dispatches. This is scoped observation, not exhaustive proof of every SLRU behavior. RSS sampling every 10ms does not establish an exact peak bound.
+The 500-event default tests require a committed handoff in less than 6,000ms, leaving at least 40% of the 10s timer on this test host. This is an environment-specific headroom gate, not a universal capacity guarantee. The explicit 1,000-event ceiling is characterized separately: only complete commit or server-verified transaction timeout with unchanged cursor and zero durable jobs/receipts is acceptable. This change follows the user's approval of Claude inspection3's lower-default proposal; the timeout was not increased.
 
-The new small-batch gate initially failed: 1,000 small events timed out after 767 validations in one observed run. Combining the read-only conversion/identity lookup and the top-level job/receipt insert reduced successful new-event SQL calls from seven to five without changing the transaction boundary. Existing replay tests caught normalization of raw receipt text in the first CTE version; explicit `$9::text::jsonb` preserves the original text and derives canonical job JSON separately. The complete suite passed after that repair. These runs do not establish a controlled performance speedup against another queue.
+Sampled transaction-ID locks inside read-only validation savepoints were one, with a deliberately writing savepoint holding two as a positive control. The default cases sample through event500; a successful1000 case additionally samples1000. PostgreSQL17's `subtransaction` SLRU counters and deltas are in the raw evidence. Sampling is not exhaustive SLRU proof, and a10ms RSS sampler does not establish an exact peak-memory bound.
 
-Other executed regressions cover year-zero and excessively long fractional timestamps, session-dependent timestamp shifts, binding outages, lost COMMIT replies, swallowed transaction errors, safe CLI error reasons and secret redaction. The non-ISO DateStyle/Asia-Kolkata test first observed a 3h30 timestamp shift; transaction-local ISO/UTC settings fixed it while preserving prior session settings after commit.
+### Executed timeout regression
 
-Environment: Windows host, Node24.21.0, pnpm9.15.9, Docker29.7.2 Linux containers, PostgreSQL17.11 pinned image and PgQuev0.2.2 commit `dff3a906276068ad2433312bbc7c95a577deff53`. Host Ryzen AI9 HX370, 12 cores/24 logical; Docker reports24 CPUs and8,323,264,512 bytes memory. Each batch case uses one dispatcher connection,16 configured shards, no handlers, no warmup and a10s transaction ceiling. No sustained-throughput, worker-scaling, storage-saving or competing-queue speedup claim is established.
+Before the fix, the new test with an inherited60s session timer committed after12,052ms despite the intended10s dispatch ceiling (RED: one failed, two passed). The production repair conditionally disables/rearms only disabled or longer-than10s timers; existing shorter deadlines are left running. The full regression suite observed:
+
+| Inherited timer | Injected delay | Failure elapsed | Result |
+|---|---|---:|---|
+| 60000ms | 0s before guard + 12s after staging | 10012ms | 25P04; rollback asserted, fresh retry committed |
+| 500ms | 0.3s before guard + 0.3s after staging | 506ms | 25P04; rollback asserted, fresh retry committed |
+
+These tests assert zero jobs/receipts and an unchanged cursor before retry, then one job/receipt after retry on a new backend. The logged final counts are after recovery. A third test proves successful dispatch reuses the same backend and restores its original60s session setting. The shorter500ms test spends300ms before the guard and300ms after staging; restarting that shorter timer would incorrectly allow a commit. Statement and idle timers are isolated so25P04 identifies transaction timeout. The earlier scaled probe remains historical evidence, not a substitute for this full10s regression.
+
+Other executed cases cover source replay, conflicting identities, malformed input, exact large JSON numbers, timestamp precision/session formatting, competing dispatchers, rollback around acknowledgment, lost COMMIT replies, permissions and safe logs. The new configuration assertion first failed with1000 instead of500, then passed; an existing1000-bound source is tested to reject500 without rewriting its binding and still dispatch under explicit1000.
+
+Environment: Windows host, Node24.21.0, pnpm9.15.9, Docker29.7.2 Linux containers, PostgreSQL17.11 pinned image and PgQuev0.2.2 commit `dff3a906276068ad2433312bbc7c95a577deff53`. Host Ryzen AI9 HX370 (12 cores/24 logical); Docker reports24 CPUs and8,323,264,512 bytes memory. Each batch case uses one dispatcher connection,16 configured shards, no handlers and no warmup. No sustained-throughput, worker-scaling, storage-saving or competing-queue speedup claim is established.
 
 ## G. Failure audit and operating limits
 
@@ -104,9 +116,10 @@ Boundaries: one durable primary; no disk-loss, replica-failover or production pr
 
 ### Resource and recovery runbook
 
-The measured1000x320B run took9414ms:94.14% of the10000ms ceiling, leaving586ms. This is little scheduling/I/O headroom on the reference Windows/Docker host; a passing run does not establish a reliable operating point under load. Three repeated same-window failures halt dispatch. Lowering the default for newly provisioned sources to500 (retaining1000 as the ceiling) is proposed, not implemented; an existing source's initial limit must not be rewritten silently.
+New sources default to500 events with ticker count trigger250;1000 remains an explicit maximum, not a capacity promise. The prior1000x320B run used94.14% of the10s ceiling. The default was lowered after user approval to provide more measured headroom. An existing source provisioned at1000 must retain explicit `MAX_BATCH_EVENTS=1000`; upgrading does not rewrite its initial limit, cursor, or existing windows. Fresh-source smoke instructions explicitly select500.
 
-Additional PG17.11 probe confirmed a timeout configuration limitation: with a60s timer active from BEGIN, SET LOCAL100ms did not stop a300ms sleep, despite SHOW reporting100ms. With the initial timer disabled, or explicitly reset to0 then100ms, the connection terminated with25P04 after98/99ms. Therefore the current dispatch SET LOCAL10s does not reliably shorten an already-active role/database timer. See [scaled probe](evidence/transaction-timeout-probe.json). This is a confirmed remaining repair, not a full10s dispatcher regression or a repaired production path.
+Dispatch now arms a10s transaction timer at its guard, after initial isolation/format setup. PostgreSQL does not shorten an active timer on assignment, so disabled or longer timers are reset to0 and rearmed at10s. An already-active nonzero timer of10s or less is left untouched, including its elapsed time. These settings are transaction-local and restore on commit/rollback. The guard is not a promise of exactly10s from BEGIN; initial setup retains the connection's statement/idle bounds. Real inherited60s/500ms regressions and same-connection restoration are covered above.
+
 
 The configured validation ceilings are 1,000 events and 64KiB per raw payload. Their combination is not a demonstrated operating capacity: the measured maximum workload did not commit, and a safe sustained operating envelope is unmeasured. That combination is 62.5MiB raw input before driver, JavaScript and database overhead. Trusted direct PgQue producers must enforce payload bounds: receive materializes rows before this application can quarantine oversized text. The 10-second transaction timeout is a safety ceiling, not a throughput promise. Statement/lock timeouts also apply. Polling is sequential and uses a bounded pool.
 
@@ -151,11 +164,10 @@ Use the exact PowerShell steps in [slice-2-smoke.md](slice-2-smoke.md). Automate
 
 ## J. Status
 
-- **Complete and tested:** Slice2 implementation and automated gates, 87/87 tests at67b8297.
-- **Independent static QA:** Codex reviewed7934109...67b8297 and found no new correctness defect; it did not rerun tests.
-- **Review hold:** user-authorized Claude inspection3 at107bb87 confirmed the three prior repairs without a new transaction-protocol regression, but returned REVISE for operating headroom and a role-default transaction-timeout issue, subsequently confirmed by a scaled real-PG17.11 probe. The1000-event run uses94.14% of the10s deadline. A lower new-source default and a focused timeout repair are proposed; no final cross-provider approval is claimed. Full response and limitations are in [review-log.md](review-log.md).
-- **Smoke passed:** user-authorized real CLI smoke on107bb87 in disposable PostgreSQL17.11: three jobs/receipts, restart without duplicates, invalid JSON quarantined. Separate native PgQue queue received/acked three events and restarted empty. See [smoke evidence](evidence/slice-2-smoke.json). This is host-executed smoke, not a claim that the user ran the walkthrough. Slice2 is not declared fully accepted while final independent review remains open.
-- **Deferred:** shard workers, fencing, execution retries, watchdogs, dashboards and comparative/sustained benchmarks. Maximum64KiB batches still time out safely and require operator reconciliation; automatic progress for those windows is not implemented.
+- **Complete and tested:** Slice2 implementation and the user-approved default/timeout repairs;91/91 automated tests at9dffd5b, all gates passed.
+- **Review:** fresh Claude inspection of the focused repair is pending. Earlier inspection3's findings were accepted and repaired; no final independent approval is presumed.
+- **Smoke:** a prior host-executed CLI/native-PgQue smoke passed at107bb87 ([evidence](evidence/slice-2-smoke.json)). It predates this repair. The user asked to finish Slice2 before the next smoke, so no new standalone smoke was run. Automated CLI integration cases are included in the91 tests.
+- **Deferred:** Slice3 workers/leases/fencing, handler execution, retries, watchdogs, dashboards and comparative benchmarks. Large or persistently over-budget windows can still halt safely and require operator action; automatic recovery for them is not implemented.
 
 ## K. Next proposal
 

@@ -156,6 +156,27 @@ describe.sequential('Slice 2 real-PostgreSQL handoff faults', () => {
     await completeHandoff(published);
   });
 
+  it('rolls back an actual ack=0 response instead of accepting staged work as committed', async () => {
+    const published = await publish();
+    const before = await position(published.config);
+    const acknowledgments: number[] = [];
+    const faulty = intercept(pool, async (_client, sql, execute) => {
+      if (sql.includes('SELECT pgque.ack')) {
+        acknowledgments.push(Number((await execute()).rows[0]?.acknowledged));
+        const repeated = await execute();
+        acknowledgments.push(Number(repeated.rows[0]?.acknowledged));
+        return repeated;
+      }
+      return execute();
+    });
+    await expect(dispatchOnce(faulty, published.config)).rejects.toMatchObject({ stage: 'ack' });
+    expect(acknowledgments).toEqual([1, 0]);
+    expect(await position(published.config)).toEqual(before);
+    await noHandoff(published);
+    expect(await dispatchOnce(pool, published.config)).toMatchObject({ status: 'committed', accepted: 3 });
+    await completeHandoff(published);
+  });
+
   it('reconciles a committed handoff after the server COMMIT reply is lost', async () => {
     const published = await publish();
     const before = await position(published.config);

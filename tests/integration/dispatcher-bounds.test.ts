@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { Pool, type QueryResult } from 'pg';
@@ -45,12 +45,14 @@ async function order(generation: string) {
     WHERE r.source_generation=$1 ORDER BY j.ingest_seq`, [generation])).rows;
 }
 
-it('characterizes 1000 exact 64KiB envelopes under the 10s ceiling and samples validation XIDs', async () => {
+it.each(['compressible', 'incompressible'] as const)('characterizes 1000 exact 64KiB %s envelopes under the 10s ceiling and samples validation XIDs', async payloadKind => {
   const config = await source();
   const job = envelope();
   job.idempotencyScope = config.generation;
   job.idempotencyKey = job.jobId;
-  job.payload.text = 'x'.repeat(maxPayloadBytes - Buffer.byteLength(JSON.stringify(job)));
+  const padding = maxPayloadBytes - Buffer.byteLength(JSON.stringify(job));
+  job.payload.text = payloadKind === 'compressible' ? 'x'.repeat(padding)
+    : randomBytes(Math.ceil(padding * 3 / 4)).toString('base64').slice(0, padding);
   const raw = JSON.stringify(job);
   expect(Buffer.byteLength(raw)).toBe(65_536);
   expect(validateEnvelope(raw).reason).toBeUndefined();
@@ -65,6 +67,8 @@ it('characterizes 1000 exact 64KiB envelopes under the 10s ceiling and samples v
   const dedicated = connection();
   const client = await dedicated.connect();
   const query = client.query.bind(client);
+  const backendPid = (await query('SELECT pg_backend_pid() AS pid')).rows[0]!.pid as number;
+  const timeoutPattern = new RegExp(`\\[${backendPid}\\].*terminating connection due to transaction timeout`);
   const xidSql = `SELECT count(*)::int AS n FROM pg_locks
     WHERE pid=pg_backend_pid() AND locktype='transactionid' AND mode='ExclusiveLock'`;
   // Sample inside a savepoint: RELEASE removes the child's lock even when it allocated an XID.
@@ -84,16 +88,31 @@ it('characterizes 1000 exact 64KiB envelopes under the 10s ceiling and samples v
   const samples: { event: number; xidLocks: number }[] = [];
   const queryErrors: { code: unknown; message: string }[] = [];
   let validations = 0;
+  let allocationMs: number | null = null;
+  let receiveMs: number | null = null;
+  let receivedRows = 0;
+  let stagingStarted: number | null = null;
+  let stagingFinished: number | null = null;
+  let dispatchFinished = 0;
   client.query = new Proxy(client.query, { apply(target, self, args: unknown[]) {
+    const sql = String(args[0]);
+    const queryStarted = performance.now();
+    // Stage time spans the first source lookup through the start of final coverage verification.
+    if (sql.startsWith('SELECT raw_payload IS') && stagingStarted === null) stagingStarted = queryStarted;
+    if (sql.includes('msg_id=ANY($2::bigint[])')) stagingFinished = queryStarted;
     const result = Reflect.apply(target, self, args) as Promise<QueryResult>;
     return result.then(async result => {
-      if (String(args[0]).startsWith('SELECT job_id=$1::uuid') && (++validations === 1 || validations % 16 === 0 || validations === 1000)) {
+      if (sql.includes('FROM pgque.receive(')) receivedRows = result.rowCount ?? 0;
+      if (sql.startsWith('SELECT job_id=$1::uuid') && (++validations === 1 || validations % 16 === 0 || validations === 1000)) {
         samples.push({ event: validations, xidLocks: (await query(xidSql)).rows[0]!.n as number });
       }
       return result;
     }).catch((error: unknown) => {
       queryErrors.push({ code: error instanceof Error && 'code' in error ? error.code : null, message: String(error) });
       throw error;
+    }).finally(() => {
+      if (sql.includes('FROM pgque.next_batch_info(')) allocationMs = Math.round(performance.now() - queryStarted);
+      if (sql.includes('FROM pgque.receive(')) receiveMs = Math.round(performance.now() - queryStarted);
     });
   } });
   client.release();
@@ -109,14 +128,16 @@ it('characterizes 1000 exact 64KiB envelopes under the 10s ceiling and samples v
   try {
     try {
       const result = await dispatchOnce(dedicated, config);
-      elapsedMs = Math.round(performance.now() - started);
+      dispatchFinished = performance.now();
+      elapsedMs = Math.round(dispatchFinished - started);
       expect(result).toMatchObject({ status: 'committed', received: 1000, accepted: 1000 });
       expect(await cursor(config)).toEqual([{ last_tick: lastTick, current_batch: null }]);
       expect(await order(config.generation)).toHaveLength(1000);
       expect(validations).toBe(1000);
       outcome = 'committed';
     } catch (error) {
-      elapsedMs = Math.round(performance.now() - started);
+      dispatchFinished = performance.now();
+      elapsedMs = Math.round(dispatchFinished - started);
       // The approved maximum is a safety bound, not a claim that every machine can finish in 10s.
       expect(error).toBeInstanceOf(DispatchFailure);
       expect(await cursor(config)).toEqual(before);
@@ -125,7 +146,7 @@ it('characterizes 1000 exact 64KiB envelopes under the 10s ceiling and samples v
         [config.generation])).rows[0]?.n).toBe(0);
       expect((await pool.query('SELECT count(*)::int AS n FROM pghelm.job WHERE idempotency_scope=$1',
         [config.generation])).rows[0]?.n).toBe(0);
-      expect(serverLog).toContain('terminating connection due to transaction timeout');
+      expect(serverLog).toMatch(timeoutPattern);
       expect(['25P04', 'XX000']).toContain((error as DispatchFailure).sqlstate);
       outcome = `server_verified_transaction_timeout_atomic_rollback_${(error as DispatchFailure).sqlstate}`;
     }
@@ -135,9 +156,11 @@ it('characterizes 1000 exact 64KiB envelopes under the 10s ceiling and samples v
     clearInterval(sampler);
     logs.destroy();
     sampledPeakRss = Math.max(sampledPeakRss, process.memoryUsage().rss);
-    console.info('S2_MAX_BATCH', JSON.stringify({ outcome, inputEvents: 1000, bytesPerPayload: 65_536,
-      elapsedMs, rssBefore, sampledPeakRss, validations, samples, queryErrors,
-      serverTimeoutObserved: serverLog.includes('terminating connection due to transaction timeout') }));
+    console.info('S2_MAX_BATCH', JSON.stringify({ payloadKind, outcome, inputEvents: 1000, bytesPerPayload: 65_536,
+      elapsedMs, allocationMs, receiveMs, receivedRows,
+      stagingMs: stagingStarted === null ? null : Math.round((stagingFinished ?? dispatchFinished) - stagingStarted),
+      rssBefore, sampledPeakRss, validations, samples, queryErrors,
+      serverTimeoutObserved: timeoutPattern.test(serverLog) }));
     await dedicated.end();
   }
 }, 60_000);

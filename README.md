@@ -40,6 +40,8 @@ Integration suites create dedicated pinned PostgreSQL containers and stop only t
 ## Operational boundaries
 
 - Migration advisory key: `(1346848837, 1)`; active dispatcher key: `(1346848837, 2)`; scheduler key: `(1346848837, 3)`.
+- New dispatch sources default to `MAX_BATCH_EVENTS=500` (ticker count trigger 250); 1,000 remains an explicit ceiling, not a capacity promise. Existing sources provisioned at 1,000 must keep `MAX_BATCH_EVENTS=1000`; lowering it fails the source-binding check. Never rewrite the stored limit or cursor to bypass that check.
+- Dispatch arms a 10-second transaction timer after its initial isolation/time-format setup. An already-active deadline of 10 seconds or less remains untouched. Longer timers are disabled and rearmed because PostgreSQL does not shorten them on assignment; transaction-local settings restore when the transaction ends.
 - Run only pgHelm-coordinated tickers/maintenance against this database. Each operation takes a transaction-scoped scheduler lock before its next SQL statement; another scheduler skips a busy slot. Do not also enable PgQue's pg_cron ticker.
 - Scheduler intervals: ticker 100 ms, maintenance/retry 30 s, rotation step2 10 s. Calls never overlap within a process; each commits separately. These intervals do not promise a latency percentile.
 - Autovacuum must remain enabled. Overdue rotation is logged; inspect subscriber lag and table locks. Maintenance errors stop the scheduler with a nonzero exit instead of silently continuing.

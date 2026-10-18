@@ -21,10 +21,13 @@ $env:SOURCE_GENERATION = [guid]::NewGuid().ToString()
 $env:DISPATCH_QUEUE = 'pghelm_s2_' + (Get-Date -Format yyyyMMddHHmmss)
 $env:DISPATCH_CONSUMER = 'pghelm_dispatch'
 $env:SHARD_COUNT = '16'
+$env:MAX_BATCH_EVENTS = '500'
 node --env-file-if-exists=.env dist/cli.js dispatch-init
 ```
 
 Expect a provisioning-success log. This creates the subscription before publishing anything. Save these values if you close the window; generating a different UUID does not adopt the old queue. Repeating dispatch-init with the same values is safe.
+
+The500 limit applies to this new source. If resuming a source previously provisioned at1000, keep `MAX_BATCH_EVENTS=1000`; the stored initial limit is immutable. The new default does not rewrite existing sources or shrink already-created PgQue windows.
 
 ## 3. Publish exactly three jobs
 

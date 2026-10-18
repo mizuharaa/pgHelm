@@ -45,7 +45,7 @@ export function readDispatchConfig(env: NodeJS.ProcessEnv = process.env): Dispat
   const parsed = dispatchConfigSchema.safeParse({
     queue: env.DISPATCH_QUEUE ?? 'pghelm_jobs', consumer: env.DISPATCH_CONSUMER ?? 'pghelm_dispatch',
     generation: env.SOURCE_GENERATION, shardCount: Number(env.SHARD_COUNT ?? 16),
-    maxBatchEvents: Number(env.MAX_BATCH_EVENTS ?? 1000), pollMs: Number(env.DISPATCH_POLL_MS ?? 100),
+    maxBatchEvents: Number(env.MAX_BATCH_EVENTS ?? 500), pollMs: Number(env.DISPATCH_POLL_MS ?? 100),
   });
   if (!parsed.success) throw new Error('Invalid dispatcher configuration: explicit SOURCE_GENERATION and bounded settings required');
   return parsed.data;

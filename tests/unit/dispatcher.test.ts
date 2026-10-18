@@ -16,6 +16,9 @@ it('requires generation only for dispatch and separates smoke from dispatcher co
   expect(() => readConfig({ ...env, QUEUE_NAME: 'pghelm_jobs' })).toThrow(/differ/);
   expect(() => readConfig({ ...env, CONSUMER_NAME: 'pghelm_dispatch' })).toThrow(/differ/);
   expect(() => readDispatchConfig({ ...env, SOURCE_GENERATION: '11111111-1111-4111-8111-111111111111', MAX_BATCH_EVENTS: '1001' })).toThrow();
+  const dispatchEnv = { ...env, SOURCE_GENERATION: '11111111-1111-4111-8111-111111111111' };
+  expect(readDispatchConfig(dispatchEnv).maxBatchEvents).toBe(500);
+  expect(readDispatchConfig({ ...dispatchEnv, MAX_BATCH_EVENTS: '1000' }).maxBatchEvents).toBe(1000);
 });
 
 it('labels fatal source conflicts and internal assertions without retaining raw error messages', () => {

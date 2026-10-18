@@ -253,7 +253,7 @@ describe.sequential('Slice 2 real-PostgreSQL handoff faults', () => {
       const log = capture();
       let attempts = 0;
       const faulty = intercept(pool, async (client, sql, execute) => {
-        const result = fault === 'transaction timeout' && sql.startsWith('SET LOCAL transaction_timeout')
+        const result = fault === 'transaction timeout' && sql.includes("set_config('transaction_timeout'")
           ? await client.query("SET LOCAL transaction_timeout = '500ms'") : await execute();
         if (sql.includes('INSERT INTO pghelm.ingress_event')) {
           attempts++;

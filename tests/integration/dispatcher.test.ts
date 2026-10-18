@@ -113,6 +113,10 @@ it('atomically stages a complete batch and restart cannot create duplicate jobs'
   const ids = [];
   for (const job of jobs) ids.push(await publish(config.queue, JSON.stringify(job)));
   const tickId = await tick(config.queue);
+  await expect(dispatchOnce(pool, { ...config, maxBatchEvents: 500 }))
+    .rejects.toMatchObject({ reason: 'SOURCE_BINDING_MISMATCH', fatal: true });
+  expect((await pool.query('SELECT initial_batch_limit FROM pghelm.source WHERE source_generation=$1',
+    [config.generation])).rows[0]?.initial_batch_limit).toBe(1000);
   expect(await dispatchOnce(pool, config)).toMatchObject({ status: 'committed', received: 3, accepted: 3 });
   expect((await receipts(config.generation)).map((r) => r.msg_id)).toEqual(ids);
   expect((await pool.query('SELECT job_id FROM pghelm.job WHERE job_id = ANY($1::uuid[])', [jobs.map(j => j.jobId)])).rowCount).toBe(3);

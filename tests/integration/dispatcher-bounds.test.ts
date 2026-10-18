@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { dispatchOnce, DispatchFailure, provisionSource } from '../../src/dispatcher.js';
 import { maxPayloadBytes, validateEnvelope } from '../../src/envelope.js';
 import { migrate } from '../../src/migrate.js';
+import { readDispatchConfig } from '../../src/config.js';
 
 let container: StartedPostgreSqlContainer | undefined;
 let pool: Pool;
@@ -20,9 +21,9 @@ afterAll(async () => { await pool?.end(); await container?.stop(); });
 function connection() {
   return new Pool({ connectionString: container!.getConnectionUri(), max: 1, statement_timeout: 5000 });
 }
-async function source() {
+async function source(maxBatchEvents = 1000) {
   const config = { queue: `bounds_${randomUUID().replaceAll('-', '')}`, consumer: 'dispatcher',
-    generation: randomUUID(), shardCount: 16, maxBatchEvents: 1000, pollMs: 100 };
+    generation: randomUUID(), shardCount: 16, maxBatchEvents, pollMs: 100 };
   await provisionSource(pool, config);
   return config;
 }
@@ -46,12 +47,15 @@ async function order(generation: string) {
 }
 
 it.each([
-  { payloadKind: 'small-1000', count: 1000, bytes: 320, random: false, mustCommit: true },
+  { payloadKind: 'small-1000', count: 1000, bytes: 320, random: false, mustCommit: false },
+  { payloadKind: 'default-small', count: 500, bytes: 320, random: false, mustCommit: true },
   { payloadKind: 'default-4k', count: 500, bytes: 4096, random: true, mustCommit: true },
   { payloadKind: 'compressible', count: 1000, bytes: maxPayloadBytes, random: false, mustCommit: false },
   { payloadKind: 'incompressible', count: 1000, bytes: maxPayloadBytes, random: true, mustCommit: false },
 ])('characterizes $payloadKind under the 10s ceiling and samples validation XIDs', async ({ payloadKind, count, bytes, random, mustCommit }) => {
-  const config = await source();
+  const defaultLimit = readDispatchConfig({ DATABASE_URL: 'postgresql://u:p@localhost/pghelm',
+    SOURCE_GENERATION: randomUUID() }).maxBatchEvents;
+  const config = await source(mustCommit ? defaultLimit : 1000);
   const job = envelope();
   job.idempotencyScope = config.generation;
   job.idempotencyKey = job.jobId;
@@ -67,8 +71,11 @@ it.each([
     ) SELECT count(pgque.send($1,'pghelm.job',raw))::int AS sent,
       min(octet_length(raw)) AS smallest,max(octet_length(raw)) AS largest FROM inputs`,
   [config.queue, raw, job.jobId, count])).rows).toEqual([{ sent: count, smallest: bytes, largest: bytes }]);
-  if (payloadKind === 'default-4k') expect((await pool.query(
-    'SELECT ticker_max_count FROM pghelm.source WHERE source_generation=$1', [config.generation])).rows[0]?.ticker_max_count).toBe(500);
+  if (mustCommit) {
+    expect(defaultLimit).toBe(count);
+    expect((await pool.query('SELECT initial_batch_limit,ticker_max_count FROM pghelm.source WHERE source_generation=$1',
+      [config.generation])).rows[0]).toEqual({ initial_batch_limit: 500, ticker_max_count: 250 });
+  }
   const lastTick = await tick(config.queue);
   const before = await cursor(config);
   const dedicated = connection();
@@ -172,6 +179,7 @@ it.each([
     expect(samples.every(sample => sample.xidLocks === 1)).toBe(true);
     if (mustCommit) expect(samples.map(sample => sample.event)).toEqual(expect.arrayContaining(
       [64, 65, 128, 500, 1000].filter(event => event <= count)));
+    if (mustCommit) expect(elapsedMs, 'Default batch must leave at least 40% of the 10s ceiling on the test host').toBeLessThan(6000);
   } finally {
     clearInterval(sampler);
     logs.destroy();

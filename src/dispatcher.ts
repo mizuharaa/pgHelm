@@ -153,7 +153,14 @@ export async function dispatchOnce(pool: Pool, input: DispatchConfig) {
     return await transaction(pool, async client => {
       await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       await client.query("SET LOCAL DateStyle = 'ISO'; SET LOCAL TimeZone = 'UTC'");
-      await client.query("SET LOCAL transaction_timeout = '10s'");
+      // PostgreSQL does not shorten an active timer on assignment; leave stricter deadlines running.
+      await client.query(`DO $$ BEGIN
+        IF current_setting('transaction_timeout')::interval = interval '0'
+          OR current_setting('transaction_timeout')::interval > interval '10 seconds' THEN
+          PERFORM set_config('transaction_timeout', '0', true);
+          PERFORM set_config('transaction_timeout', '10s', true);
+        END IF;
+      END $$`);
       const counts = { received: 0, accepted: 0, duplicate: 0, quarantined: 0, replayed: 0 };
       stage = 'gate';
       const gate = await client.query('SELECT pg_try_advisory_xact_lock(1346848837,2) AS locked');

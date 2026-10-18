@@ -1,13 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { transaction } from './db.js';
 import { requireConsumer, schedulerCall } from './ticker.js';
 
 const smokeEnvelope = z.object({ jobId: z.uuid(), type: z.literal('smoke'), schemaVersion: z.literal(1) }).strict();
 
+export async function requireSmokeQueue(db: Pool | PoolClient, queue: string): Promise<void> {
+  if ((await db.query("SELECT to_regclass('pghelm.source') AS relation")).rows[0]?.relation !== null
+    && (await db.query('SELECT 1 FROM pghelm.source WHERE queue_name=$1', [queue])).rowCount) {
+    throw new Error('Smoke cannot consume a registered dispatcher queue');
+  }
+}
+
 export async function smoke(pool: Pool, queue: string, consumer: string): Promise<{ sourceId: string; received: number }> {
+  await requireSmokeQueue(pool, queue);
   await requireConsumer(pool, queue, consumer);
   const payload = JSON.stringify({ jobId: randomUUID(), type: 'smoke', schemaVersion: 1 });
   const sent = await pool.query<{ id: string }>('SELECT pgque.send($1, $2::text) AS id', [queue, payload]);

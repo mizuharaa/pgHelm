@@ -24,15 +24,21 @@ export function createPool(connectionString: string, options: {
 export async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   let discard = false;
+  let connectionError: Error | undefined;
+  const onError = (error: Error) => { connectionError ??= error; discard = true; };
+  client.on('error', onError);
   try {
     await client.query('BEGIN');
     const result = await work(client);
-    await client.query('COMMIT');
+    if (connectionError) throw connectionError;
+    const committed = await client.query('COMMIT');
+    if (committed.command !== 'COMMIT') throw new Error('Transaction did not commit: PostgreSQL reported ROLLBACK');
     return result;
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch { discard = true; }
-    throw error;
+    throw connectionError ?? error;
   } finally {
+    client.removeListener('error', onError);
     client.release(discard);
   }
 }

@@ -1,6 +1,6 @@
 # Scope and approval
 
-Current authorization: Slice 1 infrastructure and PgQue integration, approved by the user's Continue and explicit parallel-build instruction. Apply the acceptance criteria in docs/slice-0.md. Each subsequent slice still requires separate approval. No execution inbox or worker orchestration in Slice 1.
+Current authorization: Slice 2 transactional dispatcher, explicitly approved by "Alright complete slice 2 before we smoke test then". Apply docs/slice-0.md and docs/slice-2-plan.md. Complete automated verification and independent review before the user's manual smoke test. Stop before Slice 3; no worker orchestration in this slice.
 
 Read `docs/slice-0.md`, including its final review clarifications, and `docs/review-log.md` before project work. Keep all ten invariants and the slice acceptance criteria visible in reviews. Never connect to PlayerOne databases or services; use synthetic local workloads.
 

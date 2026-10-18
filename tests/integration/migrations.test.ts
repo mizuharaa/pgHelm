@@ -133,6 +133,32 @@ describe.sequential('S1-01 pinned installation', () => {
 });
 
 describe.sequential('S1-10 transaction and role boundaries', () => {
+  it('handles backend transaction timeout between statements and replaces the dead connection', async () => {
+    const f = await fixture();
+    try {
+      await expect(transaction(f.pool, async (client) => {
+        await client.query("SET LOCAL transaction_timeout = '100ms'");
+        await delay(250);
+        await client.query('SELECT 1');
+      })).rejects.toMatchObject({ code: '25P04' });
+      expect(await transaction(f.pool, async () => 'usable')).toBe('usable');
+    } finally { await f.close(); }
+  });
+
+  it('rejects a swallowed SQL error when COMMIT actually reports ROLLBACK', async () => {
+    const f = await fixture();
+    try {
+      await f.pool.query('CREATE TABLE commit_probe(value integer)');
+      await expect(transaction(f.pool, async (client) => {
+        await client.query('INSERT INTO commit_probe VALUES (1)');
+        try { await client.query('SELECT 1 / 0'); } catch { /* Deliberately swallowed by caller. */ }
+        return 'must not report success';
+      })).rejects.toThrow(/commit|rollback/i);
+      expect((await f.pool.query('SELECT * FROM commit_probe')).rowCount).toBe(0);
+      expect(await transaction(f.pool, async () => 'usable')).toBe('usable');
+    } finally { await f.close(); }
+  });
+
   it('rolls back failed work and releases the sole pool connection in a usable state', async () => {
     const f = await fixture();
     try {

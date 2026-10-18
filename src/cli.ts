@@ -1,14 +1,17 @@
 import { pino } from 'pino';
-import { readConfig } from './config.js';
+import { readConfig, readDispatchConfig } from './config.js';
 import { createPool, transaction } from './db.js';
 import { migrate } from './migrate.js';
-import { requireConsumer, runTicker } from './ticker.js';
-import { smoke } from './smoke.js';
+import { requireConsumer, runTicker, schedulerCall } from './ticker.js';
+import { requireSmokeQueue, smoke } from './smoke.js';
+import { DispatchFailure, dispatchOnce, provisionSource, publishDemo, requireSource, runDispatcher } from './dispatcher.js';
 
 const logger = pino();
 async function main() {
   const command = process.argv[2];
-  if (!['migrate', 'ticker', 'smoke'].includes(command ?? '')) throw new Error('Usage: cli.js migrate|ticker|smoke');
+  if (!['migrate', 'ticker', 'smoke', 'dispatch-init', 'dispatch-once', 'dispatch', 'dispatch-tick', 'publish-demo'].includes(command ?? '')) {
+    throw new Error('Unknown command');
+  }
   const config = readConfig();
   const pool = createPool(config.databaseUrl, { max: config.poolMax });
   const controller = new AbortController();
@@ -23,6 +26,7 @@ async function main() {
         await client.query("SET LOCAL lock_timeout = '15s'");
         await client.query("SET LOCAL statement_timeout = '30s'");
         await client.query('SELECT pg_advisory_xact_lock(1346848837, 1)');
+        await requireSmokeQueue(client, config.queue);
         const created = await client.query<{ created: number }>('SELECT pgque.create_queue($1) AS created', [config.queue]);
         if (created.rows[0]?.created === 1) {
           await client.query('SELECT pgque.subscribe($1, $2)', [config.queue, config.consumer]);
@@ -32,6 +36,23 @@ async function main() {
         }
       });
       logger.info('Migrations verified; local queue and consumer provisioned');
+    } else if (command === 'dispatch-init') {
+      const dispatch = readDispatchConfig();
+      await migrate(pool);
+      await provisionSource(pool, dispatch);
+      logger.info({ generation: dispatch.generation, queue: dispatch.queue }, 'Dispatch source provisioned');
+    } else if (command?.startsWith('dispatch') || command === 'publish-demo') {
+      const dispatch = readDispatchConfig();
+      if (command === 'dispatch-once') logger.info(await dispatchOnce(pool, dispatch), 'Dispatch transaction finished');
+      else if (command === 'dispatch') await runDispatcher(pool, dispatch, controller.signal, logger);
+      else if (command === 'publish-demo') logger.info({ published: await publishDemo(pool, dispatch, Number(process.argv[3] ?? 3)) }, 'Demo producer committed');
+      else {
+        await transaction(pool, client => requireSource(client, dispatch));
+        const forced = await schedulerCall(pool, 'SELECT pgque.force_tick($1)', [dispatch.queue]);
+        const ticked = forced && await schedulerCall(pool, 'SELECT pgque.ticker($1)', [dispatch.queue]);
+        const tick = await pool.query('SELECT max(tick_id)::text AS tick FROM pgque.tick t JOIN pgque.queue q ON q.queue_id=t.tick_queue WHERE q.queue_name=$1', [dispatch.queue]);
+        logger.info({ ticked, tick: tick.rows[0]?.tick }, ticked ? 'Dispatch queue ticked' : 'Scheduler busy; retry tick');
+      }
     } else if (command === 'smoke') {
       logger.info(await smoke(pool, config.queue, config.consumer), 'Smoke publish/receive/ack committed');
     } else {
@@ -48,6 +69,9 @@ async function main() {
   }
 }
 main().catch((error: unknown) => {
-  logger.error({ message: error instanceof Error ? error.message : 'Unknown failure' }, 'Command failed');
+  // Database messages/details can contain raw input; only safe structured diagnostics leave this boundary.
+  logger.error(error instanceof DispatchFailure
+    ? { stage: error.stage, window: error.window, sqlstate: error.sqlstate, fingerprint: error.fingerprint }
+    : { error: 'configuration_or_database_failure' }, 'Command failed');
   process.exitCode = 1;
 });

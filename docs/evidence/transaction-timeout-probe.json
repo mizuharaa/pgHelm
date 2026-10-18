@@ -1,0 +1,181 @@
+{
+  "image": "postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826",
+  "node": "v24.21.0",
+  "scaledProbe": "100ms limit versus pg_sleep(0.3); not a full 10s dispatcher regression",
+  "cases": [
+    {
+      "name": "already_active_60s_set_local_100ms",
+      "options": "-c transaction_timeout=60000 -c statement_timeout=2000",
+      "sql": [
+        {
+          "text": "SHOW server_version",
+          "elapsedMs": 5,
+          "command": "SHOW",
+          "rows": [
+            {
+              "server_version": "17.11 (Debian 17.11-1.pgdg12+2)"
+            }
+          ]
+        },
+        {
+          "text": "BEGIN",
+          "elapsedMs": 2,
+          "command": "BEGIN",
+          "rows": []
+        },
+        {
+          "text": "SET LOCAL transaction_timeout='100ms'",
+          "elapsedMs": 2,
+          "command": "SET",
+          "rows": []
+        },
+        {
+          "text": "SELECT current_setting('transaction_timeout') AS configured_timeout",
+          "elapsedMs": 2,
+          "command": "SELECT",
+          "rows": [
+            {
+              "configured_timeout": "100ms"
+            }
+          ]
+        },
+        {
+          "text": "SELECT pg_sleep(0.3)",
+          "elapsedMs": 303,
+          "command": "SELECT",
+          "rows": [
+            {
+              "pg_sleep": ""
+            }
+          ]
+        },
+        {
+          "text": "ROLLBACK",
+          "elapsedMs": 2,
+          "command": "ROLLBACK",
+          "rows": []
+        }
+      ],
+      "clientErrors": [],
+      "outcome": "sleep_completed"
+    },
+    {
+      "name": "default_zero_set_local_100ms",
+      "options": "-c transaction_timeout=0 -c statement_timeout=2000",
+      "sql": [
+        {
+          "text": "BEGIN",
+          "elapsedMs": 2,
+          "command": "BEGIN",
+          "rows": []
+        },
+        {
+          "text": "SET LOCAL transaction_timeout='100ms'",
+          "elapsedMs": 2,
+          "command": "SET",
+          "rows": []
+        },
+        {
+          "text": "SELECT current_setting('transaction_timeout') AS configured_timeout",
+          "elapsedMs": 3,
+          "command": "SELECT",
+          "rows": [
+            {
+              "configured_timeout": "100ms"
+            }
+          ]
+        },
+        {
+          "text": "SELECT pg_sleep(0.3)",
+          "elapsedMs": 98,
+          "error": {
+            "code": "25P04",
+            "message": "terminating connection due to transaction timeout"
+          }
+        },
+        {
+          "text": "ROLLBACK",
+          "elapsedMs": 6,
+          "error": {
+            "code": null,
+            "message": "Connection terminated unexpectedly"
+          }
+        }
+      ],
+      "clientErrors": [
+        {
+          "code": null,
+          "message": "Connection terminated unexpectedly"
+        }
+      ],
+      "outcome": "query_failed",
+      "error": {
+        "code": "25P04",
+        "message": "terminating connection due to transaction timeout"
+      }
+    },
+    {
+      "name": "already_active_60s_reset_zero_then_100ms",
+      "options": "-c transaction_timeout=60000 -c statement_timeout=2000",
+      "sql": [
+        {
+          "text": "BEGIN",
+          "elapsedMs": 2,
+          "command": "BEGIN",
+          "rows": []
+        },
+        {
+          "text": "SET LOCAL transaction_timeout='0'",
+          "elapsedMs": 2,
+          "command": "SET",
+          "rows": []
+        },
+        {
+          "text": "SET LOCAL transaction_timeout='100ms'",
+          "elapsedMs": 2,
+          "command": "SET",
+          "rows": []
+        },
+        {
+          "text": "SELECT current_setting('transaction_timeout') AS configured_timeout",
+          "elapsedMs": 2,
+          "command": "SELECT",
+          "rows": [
+            {
+              "configured_timeout": "100ms"
+            }
+          ]
+        },
+        {
+          "text": "SELECT pg_sleep(0.3)",
+          "elapsedMs": 99,
+          "error": {
+            "code": "25P04",
+            "message": "terminating connection due to transaction timeout"
+          }
+        },
+        {
+          "text": "ROLLBACK",
+          "elapsedMs": 7,
+          "error": {
+            "code": null,
+            "message": "Connection terminated unexpectedly"
+          }
+        }
+      ],
+      "clientErrors": [
+        {
+          "code": null,
+          "message": "Connection terminated unexpectedly"
+        }
+      ],
+      "outcome": "query_failed",
+      "error": {
+        "code": "25P04",
+        "message": "terminating connection due to transaction timeout"
+      }
+    }
+  ],
+  "serverVersion": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "hypothesisConfirmed": true
+}

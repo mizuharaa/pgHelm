@@ -104,6 +104,10 @@ Boundaries: one durable primary; no disk-loss, replica-failover or production pr
 
 ### Resource and recovery runbook
 
+The measured1000x320B run took9414ms:94.14% of the10000ms ceiling, leaving586ms. This is little scheduling/I/O headroom on the reference Windows/Docker host; a passing run does not establish a reliable operating point under load. Three repeated same-window failures halt dispatch. Lowering the default for newly provisioned sources to500 (retaining1000 as the ceiling) is proposed, not implemented; an existing source's initial limit must not be rewritten silently.
+
+Additional PG17.11 probe confirmed a timeout configuration limitation: with a60s timer active from BEGIN, SET LOCAL100ms did not stop a300ms sleep, despite SHOW reporting100ms. With the initial timer disabled, or explicitly reset to0 then100ms, the connection terminated with25P04 after98/99ms. Therefore the current dispatch SET LOCAL10s does not reliably shorten an already-active role/database timer. See [scaled probe](evidence/transaction-timeout-probe.json). This is a confirmed remaining repair, not a full10s dispatcher regression or a repaired production path.
+
 The configured validation ceilings are 1,000 events and 64KiB per raw payload. Their combination is not a demonstrated operating capacity: the measured maximum workload did not commit, and a safe sustained operating envelope is unmeasured. That combination is 62.5MiB raw input before driver, JavaScript and database overhead. Trusted direct PgQue producers must enforce payload bounds: receive materializes rows before this application can quarantine oversized text. The 10-second transaction timeout is a safety ceiling, not a throughput promise. Statement/lock timeouts also apply. Polling is sequential and uses a bounded pool.
 
 Provisioning sets ticker_max_count to half the configured batch limit (minimum 1, maximum 500). This triggers ticking; it does not cap a snapshot window. Multiple producers or a ticker outage can exceed the receive ceiling.
@@ -149,8 +153,8 @@ Use the exact PowerShell steps in [slice-2-smoke.md](slice-2-smoke.md). Automate
 
 - **Complete and tested:** Slice2 implementation and automated gates, 87/87 tests at67b8297.
 - **Independent static QA:** Codex reviewed7934109...67b8297 and found no new correctness defect; it did not rerun tests.
-- **Review hold:** Claude inspection2 returned REVISE. Its three findings were addressed with successful high-count tests, transaction-local timestamp settings and safe halt-reason logs. These later repairs have not received fresh Claude inspection. Both configured inspections and repair rounds are used; no final cross-provider approval is claimed. One additional focused inspection requires the user's decision under the invoked Claudex workflow.
-- **Not run:** user's manual smoke. Slice2 is not declared fully accepted while final independent review remains open.
+- **Review hold:** user-authorized Claude inspection3 at107bb87 confirmed the three prior repairs without a new transaction-protocol regression, but returned REVISE for operating headroom and a role-default transaction-timeout issue, subsequently confirmed by a scaled real-PG17.11 probe. The1000-event run uses94.14% of the10s deadline. A lower new-source default and a focused timeout repair are proposed; no final cross-provider approval is claimed. Full response and limitations are in [review-log.md](review-log.md).
+- **Smoke passed:** user-authorized real CLI smoke on107bb87 in disposable PostgreSQL17.11: three jobs/receipts, restart without duplicates, invalid JSON quarantined. Separate native PgQue queue received/acked three events and restarted empty. See [smoke evidence](evidence/slice-2-smoke.json). This is host-executed smoke, not a claim that the user ran the walkthrough. Slice2 is not declared fully accepted while final independent review remains open.
 - **Deferred:** shard workers, fencing, execution retries, watchdogs, dashboards and comparative/sustained benchmarks. Maximum64KiB batches still time out safely and require operator reconciliation; automatic progress for those windows is not implemented.
 
 ## K. Next proposal

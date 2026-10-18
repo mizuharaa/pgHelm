@@ -2,17 +2,19 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 1 local PgQue integration. Distributed workers, execution inbox, recovery, and benchmarks are not implemented yet.**
+**Status: Slice 2 transactional execution inbox. Jobs are durably staged, deduplicated or quarantined before acknowledgment. Distributed workers, execution retries and benchmarks are not implemented yet.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 
 ## Run the synthetic local demo
 
+For the dispatcher, follow [the numbered Slice 2 walkthrough](docs/slice-2-smoke.md). Its separate queue preserves the original smoke demo below. See [the Slice 2 review](docs/slice-2.md) for the transaction protocol, operational limits and executed evidence.
+
 Requirements: Node 24.21.0, pnpm 9.15.9, and Docker with Linux containers. The image is PostgreSQL 17.11 pinned by digest; PgQue v0.2.2 is vendored at commit `dff3a906276068ad2433312bbc7c95a577deff53` with checksum/license/notice. One package, explicit SQL, no ORM or external broker.
 
 ```powershell
 pnpm install --frozen-lockfile
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 docker compose -f infra/compose.yaml -p pghelm up -d --wait
 pnpm db:migrate
 pnpm smoke
@@ -37,11 +39,11 @@ Integration suites create dedicated pinned PostgreSQL containers and stop only t
 
 ## Operational boundaries
 
-- Migration advisory key: `(1346848837, 1)`; reserved dispatcher key: `(1346848837, 2)`; scheduler key: `(1346848837, 3)`.
+- Migration advisory key: `(1346848837, 1)`; active dispatcher key: `(1346848837, 2)`; scheduler key: `(1346848837, 3)`.
 - Run only pgHelm-coordinated tickers/maintenance against this database. Each operation takes a transaction-scoped scheduler lock before its next SQL statement; another scheduler skips a busy slot. Do not also enable PgQue's pg_cron ticker.
 - Scheduler intervals: ticker 100 ms, maintenance/retry 30 s, rotation step2 10 s. Calls never overlap within a process; each commits separately. These intervals do not promise a latency percentile.
 - Autovacuum must remain enabled. Overdue rotation is logged; inspect subscriber lag and table locks. Maintenance errors stop the scheduler with a nonzero exit instead of silently continuing.
-- PgQue v0.2.2's bare concurrent receive/ack path can raise a missing-tick `P0001` error. Our tests reproduce it and demonstrate a separate-statement advisory gate; the future dispatcher must use that gate.
+- PgQue v0.2.2's bare concurrent receive/ack path can raise a missing-tick `P0001` error. Our dispatcher takes a separate-statement advisory gate before allocating or receiving a batch. Competing processes skip a busy gate.
 - Database migrations are trusted, reviewed SQL, run transactionally with checksum validation. Do not put transaction-control statements in migration files. A changed or missing applied migration fails closed. Migration/bootstrap lock waits are bounded at 15s, statements at 30s; timeout rolls back and requires an explicit retry. Normal operations use 1s/5s bounds.
 
-No worker throughput, crash-recovery time, storage improvement, or scale claim is established by Slice 1. The repository will record those measurements after the execution and recovery slices.
+No worker throughput, crash-recovery time, storage improvement, or scale claim is established by these slices. The repository will record those measurements after the execution and recovery slices.

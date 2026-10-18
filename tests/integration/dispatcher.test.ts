@@ -45,14 +45,14 @@ it('runs compiled CLI provisioning, publication, tick, restart, safe logs and gr
   await expect(run('migrate', { QUEUE_NAME: config.queue, DISPATCH_QUEUE: 'other_dispatch' })).rejects.toMatchObject({ code: 1 });
   await run('publish-demo', {}, ['1']);
   await run('dispatch-tick');
-  for (const [command, ready] of [['dispatch', 'Batch handoff committed'], ['ticker', 'Ticker started']]) {
+  for (const [command, ready] of [['dispatch', 'Batch handoff committed'], ['ticker', 'Ticker started']] as const) {
     // Windows cannot deliver POSIX SIGTERM; IPC raises the same registered Node signal event.
     const child = spawn(process.execPath, ['--input-type=module', '-e',
       `process.argv[2]='${command}';process.on('message',()=>{process.disconnect();process.emit('SIGTERM')});await import('./dist/cli.js');`],
     { cwd: root, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     const exited = once(child, 'exit');
     let output = '';
-    child.stdout.on('data', chunk => {
+    child.stdout!.on('data', chunk => {
       output += String(chunk);
       if (output.includes(ready) && child.connected) child.send('stop');
     });

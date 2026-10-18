@@ -7,11 +7,12 @@ Use only the synthetic local Compose database. This walkthrough is separate from
 ```powershell
 cd C:\Users\Khang\pgHelm
 pnpm install --frozen-lockfile
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 pnpm build
 docker compose -f infra/compose.yaml -p pghelm up -d --wait
 ```
 
-If `.env` does not exist, copy `.env.example` to `.env` first. Keep existing `.env` files. The database should report healthy. Never run `down -v` for this walkthrough.
+The copy command preserves an existing `.env`. The database should report healthy. Never run `down -v` for this walkthrough.
 
 ## 2. Select a new, isolated queue and source generation
 
@@ -81,7 +82,11 @@ Expect one quarantined receipt containing the exact invalid source text and a bo
 ## 9. Run the automated failure suite
 
 ```powershell
-pnpm exec vitest run tests/integration/dispatcher.test.ts --reporter=verbose
+pnpm exec vitest run tests/integration/dispatcher.test.ts tests/integration/dispatcher-chaos.test.ts tests/integration/dispatcher-bounds.test.ts --reporter=verbose
 ```
 
 These tests create their own disposable PostgreSQL container and inject faults deterministically. They must pass without altering the named development volume. See docs/slice-2.md for actual executed evidence and limitations; this walkthrough alone is not a concurrency or benchmark result.
+
+## 10. Optional continuous dispatcher and ticker
+
+After the finite steps succeed, keep the same environment values. Run `node --env-file-if-exists=.env dist/cli.js dispatch` in this window. Open another PowerShell window, change to this repository, restore the same SOURCE_GENERATION/DISPATCH_QUEUE/DISPATCH_CONSUMER values from step 2, then run `pnpm ticker`. Ctrl+C stops each role after its current operation. Do not generate a different source UUID when restarting. A ticker is required for newly committed events to become batch-visible.

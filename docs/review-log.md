@@ -870,3 +870,43 @@ Completed REVISE, observed claude-opus-5-5. Full response:
 ```
 
 Accepted: all failures after window capture share a finite same-window budget, only pre-window connectivity uses unlimited bounded backoff. Preserve first backend error over secondary socket/not-queryable errors (regression reproduced). Record provisioning receive floor and reject lowering it.
+
+## Slice 2 plan round 4 — APPROVED
+
+Provider: Claude CLI 2.1.302; observed model claude-opus-5-5; default model selection. Exact plan SHA256: 4e295ca44dc647a4797b3c10df56c156517d72bc8ca44bbacfe1ae778ac70fda. Runner check exited 0: Approval matches the current plan. Approval is for the plan only.
+
+{
+    "verdict":  "APPROVED",
+    "summary":  "Both round-3 findings are closed, and I found no new material defect in the revised paragraphs or in the helper change.\n\n**S2P3-01 (same-window budget):**\n- Every failure after a window is captured (socket loss, resource or timeout error) now counts toward one three-attempt budget for that window, whatever the SQLSTATE.\n- The count carries through outages and busy polls before the window is captured. It resets only after a committed transaction (progress or idle) or a new window.\n- Only connection-level errors before window capture get unlimited capped backoff, and 53300 is the only 53xxx code included. 53200, 53400 and 25P04 are excluded from unlimited retry.\n- Same-window backend kills, low temp_file_limit, and between-statement transaction_timeout cases are tested.\n- In the working tree, src/db.ts:28 keeps the first client error (`connectionError ??= error`), and :39 throws it ahead of the follow-on not-queryable error. tests/integration/migrations.test.ts:136-146 now runs a statement after the timeout and asserts code 25P04.\n- A lost COMMIT response is safe under this budget. If the commit went through, the next attempt sees a new window and the count resets; if it didn\u0027t, the same window is retried and counted.\n\n**S2P3-02 (batch limit):**\n- source records initial_batch_limit, and dispatchOnce refuses a lower configured limit before allocating a batch. Raising it up to 1000 is allowed.\n- The limit-2 â†’ 1 (rejected) â†’ 3 (recovers the overflowed batch) test covers the edge where max(1, floor(2/2)) = 1.\n\nAll earlier findings (S2P-01..09, S2P2-01..09) stay closed. The plan body still contains earlier wording (a maximum of 10000, the UNIQUE triple, the generic three-failure rule), but the plan says explicitly that its later clarifications replace it. The implementation and final inspection should follow the final clarifications.",
+    "findings":  [
+
+                 ],
+    "coverage":  [
+                     "Read the revised plan text supplied, including the \u0027Round3 correction\u0027 and initial_batch_limit paragraphs. I did not recompute the SHA256.",
+                     "Checked the S2P3-01 disposition against each failure path I raised last round:\n- 53400 from temp_file_limit;\n- 53200;\n- FATAL 25P04 arriving between statements;\n- a backend killed by window processing;\n- the interaction with COMMIT-response loss;\n- busy polls and gate handoff to another dispatcher, which advances the window and resets the count.",
+                     "Read the working-tree src/db.ts transaction() (lines 24-44) to confirm the first error is preserved and preferred. Read tests/integration/migrations.test.ts:136-146 for the updated regression asserting 25P04.",
+                     "Checked S2P3-02 against the bootstrap ticker_max_count formula. Re-confirmed set_queue_config ticker_max_count validation (vendor/pgque/pgque.sql:4050-4101) and receive\u0027s 54000 overflow (5366-5370) for the limit-2/1/3 test.",
+                     "Relied on earlier rounds\u0027 reading of the remaining repository files and pinned PgQue SQL. Those files were not re-read this round."
+                 ],
+    "limitations":  [
+                        "I could not run commands or tests. No result is claimed for the updated 25P04 regression or for any planned test.",
+                        "src/dispatcher.ts, src/envelope.ts and migrations/0002-inbox.sql don\u0027t exist yet, so this approves the plan only, not an implementation. Whether the budget really survives in-process outages and resets correctly must be checked at final inspection.",
+                        "PostgreSQL 17 behavior was not executed here: 53400 from temp_file_limit, FATAL 25P04, and node-postgres delivering backend errors that arrive while idle as client error events. The plan requires executed tests for these.",
+                        "I did not re-check whether docs/slice-2-smoke.md, README or .env.example reflect the final clarifications. The plan defers those to implementation."
+                    ]
+}
+
+
+## Slice 2 interim adversarial repairs and independent Codex review
+
+Snapshot reviewed: fc41e126b4e5693d3c6fb2a454ef395393e02432, baseline f2286a05f76bccbf040034fc5bf695ecfe93208e. Local approved plan supplies the spec; no external issue tracker is configured. Optional skill setup command is /setup-matt-pocock-skills; it is not required for this supplied spec.
+
+Interim Codex QA found two material defects. The actual validator accepted year-zero timestamps, then PostgreSQL rejected the INSERT and poisoned the batch. A mixed-batch integration test failed before structural rejection was added. All binding-stage errors were fatal, including availability failures; unit and two real backend-termination cases failed before classification was narrowed to actual identity conflicts. Both repairs passed afterward. A compiled CLI test also exposed ticker startup checking the unrelated demo subscription; it now verifies the dispatch binding when SOURCE_GENERATION is set. The same CLI test passed after repair.
+
+### Standards axis
+
+Hard violations: 0. Production code/migration review traced requireSource, requireSmokeQueue, validateEnvelope and transaction callers. Explicit parameterized SQL, one client per transaction, database arbitration, sanitized errors, source/job uniqueness and routing constraints conform. No warranted judgment-call smells: extracting the different binding checks would obscure transaction placement; current branches/types are proportionate. Reviewer excluded its authored chaos tests. Static review only, no new runtime claims.
+
+### Spec axis
+
+Remaining material findings: 0. Atomic complete-batch handoff, exact raw/jsonb identity checks, source-incarnation checks and final same-window retry budget match the approved plan. Prior timestamp and connection-classification defects are closed. No worker/lease/cleanup scope expansion or benchmark claim. Bounds/permission/order tests were still pending at this snapshot and were not certified. Static review in separate clean detached worktree; runtime gates are host evidence.

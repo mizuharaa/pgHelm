@@ -45,23 +45,30 @@ async function order(generation: string) {
     WHERE r.source_generation=$1 ORDER BY j.ingest_seq`, [generation])).rows;
 }
 
-it.each(['compressible', 'incompressible'] as const)('characterizes 1000 exact 64KiB %s envelopes under the 10s ceiling and samples validation XIDs', async payloadKind => {
+it.each([
+  { payloadKind: 'small-1000', count: 1000, bytes: 320, random: false, mustCommit: true },
+  { payloadKind: 'default-4k', count: 500, bytes: 4096, random: true, mustCommit: true },
+  { payloadKind: 'compressible', count: 1000, bytes: maxPayloadBytes, random: false, mustCommit: false },
+  { payloadKind: 'incompressible', count: 1000, bytes: maxPayloadBytes, random: true, mustCommit: false },
+])('characterizes $payloadKind under the 10s ceiling and samples validation XIDs', async ({ payloadKind, count, bytes, random, mustCommit }) => {
   const config = await source();
   const job = envelope();
   job.idempotencyScope = config.generation;
   job.idempotencyKey = job.jobId;
-  const padding = maxPayloadBytes - Buffer.byteLength(JSON.stringify(job));
-  job.payload.text = payloadKind === 'compressible' ? 'x'.repeat(padding)
-    : randomBytes(Math.ceil(padding * 3 / 4)).toString('base64').slice(0, padding);
+  const padding = bytes - Buffer.byteLength(JSON.stringify(job));
+  job.payload.text = random ? randomBytes(Math.ceil(padding * 3 / 4)).toString('base64').slice(0, padding)
+    : 'x'.repeat(padding);
   const raw = JSON.stringify(job);
-  expect(Buffer.byteLength(raw)).toBe(65_536);
+  expect(Buffer.byteLength(raw)).toBe(bytes);
   expect(validateEnvelope(raw).reason).toBeUndefined();
   // Equal-length UUID replacement gives unique jobs without 1000 producer network round trips.
   expect((await pool.query(`WITH inputs AS MATERIALIZED (
-    SELECT replace($2::text,$3::text,gen_random_uuid()::text) AS raw FROM generate_series(1,1000)
+    SELECT replace($2::text,$3::text,gen_random_uuid()::text) AS raw FROM generate_series(1,$4::int)
     ) SELECT count(pgque.send($1,'pghelm.job',raw))::int AS sent,
       min(octet_length(raw)) AS smallest,max(octet_length(raw)) AS largest FROM inputs`,
-  [config.queue, raw, job.jobId])).rows).toEqual([{ sent: 1000, smallest: 65_536, largest: 65_536 }]);
+  [config.queue, raw, job.jobId, count])).rows).toEqual([{ sent: count, smallest: bytes, largest: bytes }]);
+  if (payloadKind === 'default-4k') expect((await pool.query(
+    'SELECT ticker_max_count FROM pghelm.source WHERE source_generation=$1', [config.generation])).rows[0]?.ticker_max_count).toBe(500);
   const lastTick = await tick(config.queue);
   const before = await cursor(config);
   const dedicated = connection();
@@ -84,6 +91,13 @@ it.each(['compressible', 'incompressible'] as const)('characterizes 1000 exact 6
     await query('ROLLBACK'); client.release(); await dedicated.end(); throw error;
   }
   await query('ROLLBACK');
+  await query('SELECT pg_stat_force_next_flush()');
+  await pool.query('SELECT pg_stat_force_next_flush()');
+  const subtransSql = `SELECT blks_hit::float8,blks_read::float8,blks_written::float8,
+    blks_zeroed::float8,flushes::float8,truncates::float8 FROM pg_stat_slru WHERE name='subtransaction'`;
+  const subtransBefore = (await pool.query<Record<string, number>>(subtransSql)).rows[0]!;
+  if (!subtransBefore) { client.release(); await dedicated.end(); throw new Error('Subtrans statistics unavailable'); }
+  let subtransDelta: Record<string, number> | undefined;
 
   const samples: { event: number; xidLocks: number }[] = [];
   const queryErrors: { code: unknown; message: string }[] = [];
@@ -103,7 +117,7 @@ it.each(['compressible', 'incompressible'] as const)('characterizes 1000 exact 6
     const result = Reflect.apply(target, self, args) as Promise<QueryResult>;
     return result.then(async result => {
       if (sql.includes('FROM pgque.receive(')) receivedRows = result.rowCount ?? 0;
-      if (sql.startsWith('SELECT job_id=$1::uuid') && (++validations === 1 || validations % 16 === 0 || validations === 1000)) {
+      if (sql.startsWith('SELECT job_id=$1::uuid') && [1, 16, 32, 64, 65, 128, 500, 1000].includes(++validations)) {
         samples.push({ event: validations, xidLocks: (await query(xidSql)).rows[0]!.n as number });
       }
       return result;
@@ -130,10 +144,13 @@ it.each(['compressible', 'incompressible'] as const)('characterizes 1000 exact 6
       const result = await dispatchOnce(dedicated, config);
       dispatchFinished = performance.now();
       elapsedMs = Math.round(dispatchFinished - started);
-      expect(result).toMatchObject({ status: 'committed', received: 1000, accepted: 1000 });
+      expect(result).toMatchObject({ status: 'committed', received: count, accepted: count });
       expect(await cursor(config)).toEqual([{ last_tick: lastTick, current_batch: null }]);
-      expect(await order(config.generation)).toHaveLength(1000);
-      expect(validations).toBe(1000);
+      expect(await order(config.generation)).toHaveLength(count);
+      expect(validations).toBe(count);
+      const flushClient = await dedicated.connect();
+      try { await flushClient.query('SELECT pg_stat_force_next_flush()'); }
+      finally { flushClient.release(); }
       outcome = 'committed';
     } catch (error) {
       dispatchFinished = performance.now();
@@ -149,20 +166,26 @@ it.each(['compressible', 'incompressible'] as const)('characterizes 1000 exact 6
       expect(serverLog).toMatch(timeoutPattern);
       expect(['25P04', 'XX000']).toContain((error as DispatchFailure).sqlstate);
       outcome = `server_verified_transaction_timeout_atomic_rollback_${(error as DispatchFailure).sqlstate}`;
+      expect(mustCommit, 'This smaller batch must commit within the unchanged budget').toBe(false);
     }
     expect(samples.length).toBeGreaterThan(0);
     expect(samples.every(sample => sample.xidLocks === 1)).toBe(true);
+    if (mustCommit) expect(samples.map(sample => sample.event)).toEqual(expect.arrayContaining(
+      [64, 65, 128, 500, 1000].filter(event => event <= count)));
   } finally {
     clearInterval(sampler);
     logs.destroy();
     sampledPeakRss = Math.max(sampledPeakRss, process.memoryUsage().rss);
-    console.info('S2_MAX_BATCH', JSON.stringify({ payloadKind, outcome, inputEvents: 1000, bytesPerPayload: 65_536,
+    const subtransAfter = (await pool.query<Record<string, number>>(subtransSql)).rows[0]!;
+    subtransDelta = Object.fromEntries(Object.keys(subtransBefore).map(key => [key, subtransAfter[key]! - subtransBefore[key]!]));
+    console.info('S2_MAX_BATCH', JSON.stringify({ payloadKind, outcome, inputEvents: count, bytesPerPayload: bytes,
       elapsedMs, allocationMs, receiveMs, receivedRows,
       stagingMs: stagingStarted === null ? null : Math.round((stagingFinished ?? dispatchFinished) - stagingStarted),
-      rssBefore, sampledPeakRss, validations, samples, queryErrors,
+      rssBefore, sampledPeakRss, validations, samples, subtransBefore, subtransAfter, subtransDelta, queryErrors,
       serverTimeoutObserved: timeoutPattern.test(serverLog) }));
     await dedicated.end();
   }
+  expect(subtransDelta).toMatchObject({ blks_read: 0, blks_written: 0 });
 }, 60_000);
 
 it('uses CACHE 1 NO CYCLE across alternating connections, rollback gaps, and reconnects', async () => {

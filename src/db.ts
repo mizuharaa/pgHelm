@@ -35,8 +35,9 @@ export async function transaction<T>(pool: Pool, work: (client: PoolClient) => P
     if (committed.command !== 'COMMIT') throw new Error('Transaction did not commit: PostgreSQL reported ROLLBACK');
     return result;
   } catch (error) {
+    const originalError = connectionError ?? error;
     try { await client.query('ROLLBACK'); } catch { discard = true; }
-    throw connectionError ?? error;
+    throw originalError;
   } finally {
     client.removeListener('error', onError);
     client.release(discard);

@@ -133,6 +133,21 @@ describe.sequential('S1-01 pinned installation', () => {
 });
 
 describe.sequential('S1-10 transaction and role boundaries', () => {
+  it('preserves the original SQL error when a later connection error arrives during rollback', async () => {
+    const f = await fixture();
+    try {
+      await expect(transaction(f.pool, async client => {
+        client.query = new Proxy(client.query, { apply(target, self, args: unknown[]) {
+          // Control the observed late-disconnect ordering; SQL errors and rollback are real PostgreSQL.
+          if (args[0] === 'ROLLBACK') client.emit('error', new Error('Connection terminated unexpectedly'));
+          return Reflect.apply(target, self, args);
+        } });
+        await client.query('SELECT 1 / 0');
+      })).rejects.toMatchObject({ code: '22012' });
+      expect(await transaction(f.pool, async () => 'usable')).toBe('usable');
+    } finally { await f.close(); }
+  });
+
   it('handles backend transaction timeout between statements and replaces the dead connection', async () => {
     const f = await fixture();
     try {

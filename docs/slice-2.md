@@ -54,7 +54,24 @@ No dependency added by this slice. Unrelated pre-existing package.json/pnpm-lock
 
 ## F. Executed verification
 
-Final clean-worktree evidence is recorded below after all gates finish. Focused development runs already reproduced and repaired three defects: year-zero timestamp poisoning, misclassified binding connection loss, and ticker startup requiring the unrelated smoke consumer. The transaction regressions also reproduced swallowed SQL errors returning a ROLLBACK command tag and an asynchronous backend timeout being masked by a later client error. Source inspection and independent review are separate from executable test evidence.
+Final proof ran on candidate `b9e130e` in `C:\Users\Khang\pw\pghelm-slice2-verify`, with the committed dependency manifest and frozen lockfile. All 82 tests across nine files passed: 67 integration tests and 15 unit tests, zero skipped. Vitest reported 97.35s; this is test duration, not a throughput benchmark.
+
+| Command | Observed result | Exit | Establishes |
+|---|---|---|---|
+| `pnpm install --frozen-lockfile` | Lockfile current; install succeeded, 1.324s | 0 | Committed dependency set installs |
+| `pnpm typecheck` | No diagnostics | 0 | Strict TypeScript checks |
+| `pnpm lint` | No diagnostics | 0 | Configured lint checks |
+| `pnpm build` | Runtime/CLI emitted | 0 | Build succeeds |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-2.json` | 82/82 passed; 9 files; 97.35s Vitest / 99.012s command | 0 | Assertion coverage below |
+| `git diff --check` | No errors | 0 | Diff whitespace hygiene |
+
+Committed raw results: [test results](evidence/slice-2-tests.json), [commands and output](evidence/slice-2-commands.json). Dispatcher coverage is 11 functional/CLI cases, 16 chaos cases and five bounds/order/permission cases. Other integration cases exercise the actual pinned PgQue, migrations, roles and scheduler; the total is not 82 distributed-worker tests. Windows CLI shutdown testing raises the registered SIGTERM event through IPC; it does not claim native POSIX signal delivery on Windows.
+
+The maximum test sent 1,000 exact 65,536-byte envelopes. Dispatch reached server-confirmed transaction timeout at 10,017ms and returned SQLSTATE `25P04`; the cursor was unchanged and zero jobs/receipts committed. It reached 39 validations, sampling one transaction-ID lock inside validations 1, 16 and 32; the write-savepoint positive control held two. This is sampled lock evidence, not exhaustive Subtrans proof. Sampled process RSS rose from 121,724,928 to 235,589,632 bytes; the 10ms sampler is not an exact peak-memory bound. **This maximum workload did not commit locally.**
+
+Environment: Windows host, Node 24.21.0, pnpm 9.15.9, Docker 29.7.2 Linux containers, pinned PostgreSQL 17.11 image and PgQue v0.2.2 commit `dff3a906276068ad2433312bbc7c95a577deff53`. Host CPU AMD Ryzen AI 9 HX 370 (12 cores / 24 logical); Docker reports 24 CPUs and 8,323,264,512 bytes memory. Stress case: one dispatcher connection, 16 configured shards, no handlers, no warmup, one maximum batch, 10s transaction ceiling. These are resource characterization and rollback assertions, not worker-scaling benchmarks.
+
+Focused development runs reproduced and repaired year-zero timestamp poisoning, misclassified binding connection loss, and ticker startup requiring the unrelated smoke consumer. Transaction regressions reproduced swallowed SQL errors returning a ROLLBACK command tag, asynchronous backend timeout masked by a subsequent query error, and original query failure masked by a later disconnect during rollback. The latter was found by the stress test, reproduced with real SQL plus controlled late-error delivery, then fixed by capturing the original error before rollback. Source inspection and independent review are separate from executable test evidence.
 
 ## G. Failure audit and operating limits
 
@@ -116,7 +133,7 @@ Use the exact PowerShell steps in [slice-2-smoke.md](slice-2-smoke.md). Automate
 
 ## J. Status
 
-Implementation is present. Final integrated verification and independent inspection are in progress; their observed results will replace this provisional status. User manual smoke has not been run. Workers, leases, application retries, watchdogs, observability dashboards and throughput/storage benchmarks are deferred.
+Implementation and local automated verification are complete: 82/82 tests and all gates passed in a clean candidate worktree. Codex Standards and Spec source reviews found no remaining material findings, including an incremental review of the final transaction-helper repair and bounds tests. Fresh Claude inspection is pending and will be recorded in the review log. User manual smoke has not been run. Maximum-payload throughput is not demonstrated: that workload safely timed out. Workers, leases, application retries, watchdogs, observability dashboards and throughput/storage benchmarks are deferred.
 
 ## K. Next proposal
 

@@ -910,3 +910,11 @@ Hard violations: 0. Production code/migration review traced requireSource, requi
 ### Spec axis
 
 Remaining material findings: 0. Atomic complete-batch handoff, exact raw/jsonb identity checks, source-incarnation checks and final same-window retry budget match the approved plan. Prior timestamp and connection-classification defects are closed. No worker/lease/cleanup scope expansion or benchmark claim. Bounds/permission/order tests were still pending at this snapshot and were not certified. Static review in separate clean detached worktree; runtime gates are host evidence.
+
+## Slice 2 stress-discovered repair and final host proof
+
+Candidate b9e130e: 82/82 tests, nine files, 67 integration and15unit; no skipped tests. Frozen install/typecheck/lint/build/fulltest/diffcheck all exit0 in clean C:\Users\Khang\pw\pghelm-slice2-verify. Exact output committed under docs/evidence/slice-2-commands.json and slice-2-tests.json. Vitest97.35s; not a benchmark.
+
+Maximum1000x65536-byte case reached server10s timeout with unchanged cursor/zero jobs/receipts. It exposed query25P04 being masked by a generic disconnect during ROLLBACK. A focused realSQL+controlledlateevent regression failed first; capturing originalError before awaiting rollback fixed it. Both that regression and prior asynchronous timeout regression passed, followed by the fullclean suite. Final maxcase preserves25P04. Codex incremental Spec review fc41e12...b9e130e found no new defect; reviewer reran no tests. Sampled XID evidence is not exhaustive Subtrans proof, and the maximum workload did not commit.
+
+Plan round4 result path: C:\Users\Khang\tmp\pghelm-slice2-plan-4\claudex-_ysozp1x\result.json. Its exact fullresponse is retained above. Fresh final Claude inspection follows host proof; no inspection verdict is presumed.

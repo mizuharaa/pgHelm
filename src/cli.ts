@@ -56,7 +56,8 @@ async function main() {
     } else if (command === 'smoke') {
       logger.info(await smoke(pool, config.queue, config.consumer), 'Smoke publish/receive/ack committed');
     } else {
-      await requireConsumer(pool, config.queue, config.consumer);
+      if (process.env.SOURCE_GENERATION) await transaction(pool, client => requireSource(client, readDispatchConfig()));
+      else await requireConsumer(pool, config.queue, config.consumer);
       logger.info('Ticker started');
       await runTicker(pool, controller.signal);
       logger.info('Ticker drained');

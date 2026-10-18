@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { Pool, type QueryResult } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -7,10 +11,56 @@ import { dispatchOnce, provisionSource } from '../../src/dispatcher.js';
 
 let container: StartedPostgreSqlContainer | undefined;
 let pool: Pool;
+const root = resolve(import.meta.dirname, '../..');
 beforeAll(async () => {
-  container = await new PostgreSqlContainer('postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826').start();
+  await promisify(execFile)(process.execPath, [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.build.json'], { cwd: root, windowsHide: true });
+  container = await new PostgreSqlContainer('postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826').withDatabase('pghelm').start();
   pool = new Pool({ connectionString: container.getConnectionUri(), max: 6, statement_timeout: 5000 });
   await migrate(pool);
+});
+
+it('runs compiled CLI provisioning, publication, tick, restart, safe logs and graceful process-role shutdown', async () => {
+  const config = { queue: `cli_${randomUUID().replaceAll('-', '')}`, consumer: 'cli_dispatch', generation: randomUUID() };
+  const env = { ...process.env, DATABASE_URL: container!.getConnectionUri(), DISPATCH_QUEUE: config.queue,
+    DISPATCH_CONSUMER: config.consumer, SOURCE_GENERATION: config.generation, SHARD_COUNT: '16',
+    QUEUE_NAME: 'separate_smoke', CONSUMER_NAME: 'separate_consumer', MAX_BATCH_EVENTS: '1000', DISPATCH_POLL_MS: '20' };
+  const run = (command: string, extra: NodeJS.ProcessEnv = {}, args: string[] = []) => promisify(execFile)(process.execPath,
+    [resolve(root, 'dist/cli.js'), command, ...args], { cwd: root, windowsHide: true, env: { ...env, ...extra } });
+  await run('dispatch-init');
+  await run('dispatch-init');
+  const published = JSON.parse((await run('publish-demo', {}, ['3'])).stdout.trim()).published as { sourceId: string }[];
+  expect(published).toHaveLength(3);
+  expect(JSON.parse((await run('dispatch-tick')).stdout.trim())).toMatchObject({ ticked: true });
+  expect(JSON.parse((await run('dispatch-once')).stdout.trim())).toMatchObject({ accepted: 3 });
+  expect(JSON.parse((await run('dispatch-once')).stdout.trim())).toMatchObject({ status: 'idle' });
+  expect((await receipts(config.generation)).map(r => r.msg_id)).toEqual(published.map(p => p.sourceId));
+  const secret = 'DO_NOT_LOG_SYNTHETIC_SECRET';
+  await publish(config.queue, `{${secret}`);
+  await run('dispatch-tick');
+  const quarantined = await run('dispatch-once');
+  expect(quarantined.stdout + quarantined.stderr).not.toContain(secret);
+  expect(JSON.parse(quarantined.stdout.trim())).toMatchObject({ quarantined: 1 });
+  await expect(run('dispatch-once', { SOURCE_GENERATION: randomUUID() })).rejects.toMatchObject({ code: 1 });
+  await expect(run('smoke', { QUEUE_NAME: config.queue, DISPATCH_QUEUE: 'other_dispatch' })).rejects.toMatchObject({ code: 1 });
+  await expect(run('migrate', { QUEUE_NAME: config.queue, DISPATCH_QUEUE: 'other_dispatch' })).rejects.toMatchObject({ code: 1 });
+  await run('publish-demo', {}, ['1']);
+  await run('dispatch-tick');
+  for (const [command, ready] of [['dispatch', 'Batch handoff committed'], ['ticker', 'Ticker started']]) {
+    // Windows cannot deliver POSIX SIGTERM; IPC raises the same registered Node signal event.
+    const child = spawn(process.execPath, ['--input-type=module', '-e',
+      `process.argv[2]='${command}';process.on('message',()=>{process.disconnect();process.emit('SIGTERM')});await import('./dist/cli.js');`],
+    { cwd: root, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    const exited = once(child, 'exit');
+    let output = '';
+    child.stdout.on('data', chunk => {
+      output += String(chunk);
+      if (output.includes(ready) && child.connected) child.send('stop');
+    });
+    const timeout = setTimeout(() => child.kill(), 5000);
+    try { expect(await exited).toEqual([0, null]); expect(output).toContain(ready); }
+    finally { clearTimeout(timeout); if (child.exitCode === null) child.kill(); }
+  }
+  expect(await receipts(config.generation)).toHaveLength(5);
 });
 afterAll(async () => { await pool?.end(); await container?.stop(); });
 

@@ -966,3 +966,9 @@ Snapshot cb11d5b, SHA256 a140608ddd9134c69cda54e057edbeeb4dee04d0ae965eafa5f4c34
                     ]
 }
 
+
+## Slice 2 final repair dispositions and repeated host proof
+
+S2F-01 accepted: actual150-digit fractional timestamp caused failing mixed-batch test. Read-only savepoint now covers timestamptz conversion; demonstrated22007 quarantines. INSERT reuses PostgreSQL-normalized text, with an exact microsecond assertion. Remaining UUID/jsonb casts use previously validated input. S2F-02 accepted: CLI exact safe-message allowlist and validated SQLSTATE; engine/adoption diagnostics and actual auth28P01 with redacted synthetic marker tested. S2F-03 accepted: ceiling/capacity distinction, untested64MB example, timeout/resource runbook, repeated transfer/conversion cost, and second random-byte base64 stress case with separate receive/stage measurements. Optional SQL optimization deferred pending measurement/review.
+
+Candidate2e9aa0e:83/83 tests in9files,68integration/15unit,zero skipped; fullclean frozen install/typecheck/lint/build/test/diffcheck all exit0. Vitest111.62s, command113.241s. Compressible and incompressible maximum cases both receive1000 then safely timeout25P04;0durablejobs/receipts and unchangedcursor. Evidence files replaced with this latest run; earlier82case run remains in Git history. Codex incremental static QA cb11d5b...130aa2e found no new consequential defect in repairs; it reran no runtime gates. Fresh Claude round2 follows, with no presumed approval.

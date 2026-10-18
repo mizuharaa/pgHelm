@@ -99,18 +99,22 @@ async function stageMessage(client: PoolClient, config: DispatchConfig, binding:
     await client.query('SAVEPOINT input_validation');
     try {
       // Original text is canonicalized only by PostgreSQL, never by JavaScript's number parser.
-      const exact = await client.query<{ supported: boolean; created_at: string }>(`SELECT
-        ($1::jsonb->'schemaVersion')='1'::jsonb AS supported,
-        (($1::jsonb->>'createdAt')::timestamptz)::text AS created_at`, [message.payload]);
+      const exact = await client.query<{ supported: boolean; created_at: string; matches: boolean[] }>(`SELECT
+        (input.envelope->'schemaVersion')='1'::jsonb AS supported,
+        ((input.envelope->>'createdAt')::timestamptz)::text AS created_at,
+        ARRAY(SELECT job_id=(input.envelope->>'jobId')::uuid
+          AND idempotency_scope=input.envelope->>'idempotencyScope'
+          AND idempotency_key=input.envelope->>'idempotencyKey' AND envelope=input.envelope
+          FROM pghelm.job WHERE job_id=(input.envelope->>'jobId')::uuid
+          OR (idempotency_scope=input.envelope->>'idempotencyScope'
+            AND idempotency_key=input.envelope->>'idempotencyKey')) AS matches
+        FROM (SELECT $1::jsonb AS envelope) input`, [message.payload]);
       createdAt = exact.rows[0]!.created_at;
       if (!exact.rows[0]?.supported) reason = 'unsupported_schema_version';
       else {
-        const matches = await client.query<{ identical: boolean }>(`SELECT job_id=$1::uuid AND idempotency_scope=$2
-          AND idempotency_key=$3 AND envelope=$4::jsonb AS identical FROM pghelm.job
-          WHERE job_id=$1 OR (idempotency_scope=$2 AND idempotency_key=$3)`,
-        [jobId, job.idempotencyScope, job.idempotencyKey, message.payload]);
-        if (matches.rowCount === 0) disposition = 'accepted';
-        else if (matches.rowCount === 1 && matches.rows[0]?.identical) disposition = 'duplicate';
+        const matches = exact.rows[0]!.matches;
+        if (matches.length === 0) disposition = 'accepted';
+        else if (matches.length === 1 && matches[0]) disposition = 'duplicate';
         else reason = 'logical_identity_conflict';
       }
     } catch (error) {
@@ -122,11 +126,16 @@ async function stageMessage(client: PoolClient, config: DispatchConfig, binding:
     await client.query('RELEASE SAVEPOINT input_validation');
     if (reason === null && disposition === 'accepted') {
       const shard = createHash('sha256').update(job.groupingKey ?? jobId, 'utf8').digest().readUInt32BE(0) % binding.shard_count;
-      await client.query(`INSERT INTO pghelm.job(job_id,idempotency_scope,idempotency_key,job_type,schema_version,
+      await client.query(`WITH inserted_job AS (INSERT INTO pghelm.job(job_id,idempotency_scope,idempotency_key,job_type,schema_version,
         grouping_key,shard_count,routing_version,shard_id,producer_created_at,envelope)
-        VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,$10::timestamptz,$9::jsonb)`,
+        VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,$10::timestamptz,$9::text::jsonb) RETURNING job_id)
+        INSERT INTO pghelm.ingress_event(source_generation,msg_id,batch_id,raw_payload,raw_type,
+          source_created_at,disposition,job_id,reason)
+        SELECT $11,$12,$13,$9,$14,$15,'accepted',job_id,NULL FROM inserted_job`,
       [jobId, job.idempotencyScope, job.idempotencyKey, job.jobType, job.groupingKey ?? null,
-        binding.shard_count, binding.routing_version, shard, message.payload, createdAt]);
+        binding.shard_count, binding.routing_version, shard, message.payload, createdAt,
+        config.generation, message.msg_id, message.batch_id, message.type, message.created_at]);
+      return 'accepted';
     }
   }
   if (reason !== null) { disposition = 'quarantined'; jobId = null; }

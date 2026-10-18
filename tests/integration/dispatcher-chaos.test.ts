@@ -120,7 +120,7 @@ describe.sequential('Slice 2 real-PostgreSQL handoff faults', () => {
         }
         const result = await execute();
         if (!injected && ((boundary === 'after receive' && sql.includes('FROM pgque.receive'))
-          || (boundary === 'partial staging' && sql.startsWith('INSERT INTO pghelm.ingress_event'))
+          || (boundary === 'partial staging' && sql.includes('INSERT INTO pghelm.ingress_event'))
           || (boundary === 'after ack' && sql.includes('SELECT pgque.ack')))) {
           injected = true;
           if (boundary === 'partial staging') {
@@ -146,7 +146,7 @@ describe.sequential('Slice 2 real-PostgreSQL handoff faults', () => {
     let killed = false;
     const faulty = intercept(pool, async (client, sql, execute) => {
       const result = await execute();
-      if (!killed && sql.startsWith('INSERT INTO pghelm.ingress_event')) { killed = true; await terminate(client); }
+      if (!killed && sql.includes('INSERT INTO pghelm.ingress_event')) { killed = true; await terminate(client); }
       return result;
     });
     await expect(dispatchOnce(faulty, published.config)).rejects.toMatchObject({ sqlstate: '57P01', stage: 'stage' });
@@ -255,7 +255,7 @@ describe.sequential('Slice 2 real-PostgreSQL handoff faults', () => {
       const faulty = intercept(pool, async (client, sql, execute) => {
         const result = fault === 'transaction timeout' && sql.startsWith('SET LOCAL transaction_timeout')
           ? await client.query("SET LOCAL transaction_timeout = '500ms'") : await execute();
-        if (sql.startsWith('INSERT INTO pghelm.ingress_event')) {
+        if (sql.includes('INSERT INTO pghelm.ingress_event')) {
           attempts++;
           if (fault === 'backend termination') await terminate(client);
           else if (fault === 'transaction timeout') {

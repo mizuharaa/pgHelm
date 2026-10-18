@@ -117,7 +117,7 @@ it.each([
     const result = Reflect.apply(target, self, args) as Promise<QueryResult>;
     return result.then(async result => {
       if (sql.includes('FROM pgque.receive(')) receivedRows = result.rowCount ?? 0;
-      if (sql.startsWith('SELECT job_id=$1::uuid') && [1, 16, 32, 64, 65, 128, 500, 1000].includes(++validations)) {
+      if (sql.includes(' AS matches') && [1, 16, 32, 64, 65, 128, 500, 1000].includes(++validations)) {
         samples.push({ event: validations, xidLocks: (await query(xidSql)).rows[0]!.n as number });
       }
       return result;

@@ -133,13 +133,17 @@ The first stress payload repeated `x` and was highly compressible; the follow-up
 
 Do not change source identity, shard count or cursor position administratively while dispatch runs. Numeric/OID reuse and an administrator deliberately restoring matching metadata are outside this identity check's threat model. For a missing/recreated source, preserve old data and reconcile it explicitly; a new generation only provisions a newly created queue. Upstream administrative cursor repositioning can retain the same IDs and is forbidden.
 
+A `SOURCE_BINDING_MISMATCH` can also mean the configured batch limit is below the stored provisioning limit. Check that setting first: an existing 1000-bound source requires explicit `MAX_BATCH_EVENTS=1000`. This diagnostic remains shared with identity mismatches; clearer error classification is a low-priority follow-up. Do not reprovision or change a cursor merely to clear it.
+
 ### Restricted runtime grant recipe
 
-Apply reviewed role setup as an administrator to a dedicated deployment; migrations do not create cluster-global logins. The integration test creates a disposable role and proves these permissions. Local CLI credentials remain synthetic administrator credentials.
+Apply reviewed role setup as an administrator to a dedicated deployment; migrations do not create cluster-global logins. The integration test creates a disposable role and verifies the data-access grants with PostgreSQL's default PUBLIC language privileges. The timer guard also requires USAGE on LANGUAGE plpgsql; the explicit grant below documents hardened deployments, but a PUBLIC-revocation variant was not executed. Local CLI credentials remain synthetic administrator credentials.
 
 ```sql
 CREATE ROLE pghelm_dispatch_runtime NOLOGIN;
 GRANT pgque_reader TO pghelm_dispatch_runtime;
+-- Required by the timer guard if PUBLIC language privileges were revoked.
+GRANT USAGE ON LANGUAGE plpgsql TO pghelm_dispatch_runtime;
 GRANT USAGE ON SCHEMA pghelm TO pghelm_dispatch_runtime;
 GRANT SELECT ON pghelm.engine, pghelm.source TO pghelm_dispatch_runtime;
 GRANT SELECT, INSERT ON pghelm.job, pghelm.ingress_event TO pghelm_dispatch_runtime;
@@ -165,7 +169,7 @@ Use the exact PowerShell steps in [slice-2-smoke.md](slice-2-smoke.md). Automate
 ## J. Status
 
 - **Complete and tested:** Slice2 implementation and the user-approved default/timeout repairs;91/91 automated tests at9dffd5b, all gates passed.
-- **Review:** fresh Claude inspection of the focused repair is pending. Earlier inspection3's findings were accepted and repaired; no final independent approval is presumed.
+- **Review:** Claude inspection 4 APPROVED the focused repair at frozen snapshot `fc4aa74` (base `5dc9f86`), with three low-priority findings. Independent Codex Standards and Spec reviews found no material violations at `9dffd5b`. These are static reviews; the host executed the 91-test proof. Full responses, coverage and limitations are in [review-log.md](review-log.md). Subsequent changes only record the review and clarify operating instructions; no production code or tests changed after inspection.
 - **Smoke:** a prior host-executed CLI/native-PgQue smoke passed at107bb87 ([evidence](evidence/slice-2-smoke.json)). It predates this repair. The user asked to finish Slice2 before the next smoke, so no new standalone smoke was run. Automated CLI integration cases are included in the91 tests.
 - **Deferred:** Slice3 workers/leases/fencing, handler execution, retries, watchdogs, dashboards and comparative benchmarks. Large or persistently over-budget windows can still halt safely and require operator action; automatic recovery for them is not implemented.
 

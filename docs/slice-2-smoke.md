@@ -12,7 +12,7 @@ pnpm build
 docker compose -f infra/compose.yaml -p pghelm up -d --wait
 ```
 
-The copy command preserves an existing `.env`. The database should report healthy. Never run `down -v` for this walkthrough.
+The copy command preserves an existing `.env`. Check it for an older `MAX_BATCH_EVENTS=1000`: select 500 when provisioning a new source, but retain 1000 when resuming a source already bound to 1000. Step 2 explicitly sets the process environment to 500 for its new source, overriding the file. The database should report healthy. Never run `down -v` for this walkthrough.
 
 ## 2. Select a new, isolated queue and source generation
 
@@ -85,7 +85,7 @@ Expect one quarantined receipt containing the exact invalid source text and a bo
 ## 9. Run the automated failure suite
 
 ```powershell
-pnpm exec vitest run tests/integration/dispatcher.test.ts tests/integration/dispatcher-chaos.test.ts tests/integration/dispatcher-bounds.test.ts --reporter=verbose
+pnpm exec vitest run tests/integration/dispatcher.test.ts tests/integration/dispatcher-chaos.test.ts tests/integration/dispatcher-bounds.test.ts tests/integration/dispatcher-timeout.test.ts --reporter=verbose
 ```
 
 These tests create their own disposable PostgreSQL container and inject faults deterministically. They must pass without altering the named development volume. See docs/slice-2.md for actual executed evidence and limitations; this walkthrough alone is not a concurrency or benchmark result.

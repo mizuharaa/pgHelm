@@ -1089,3 +1089,65 @@ Focused disposable PostgreSQL17.11 probe exited0. Session60s timer -> BEGIN -> S
 After the explicit500-default/timeout proposal, the user replied "Alright complete slice 2 before we smoke test then". This authorizes the focused repair and fresh Claude inspection; no new smoke or Slice3 implementation. Historical approved plan remains archived; its1000 default is explicitly superseded by the user-approved500 default. Ceiling1000, existing source identities/bindings, atomic protocol and dependencies remain unchanged. Host/builder Codex; Claude independent inspector. This renewed iteration uses one repair and one fresh inspection.
 
 Before repair, configuration default assertion failed1000!=500. Independently authored real-PG tests on old code: 60s timer allowed a12052ms commit, while shorter500ms deadline and session restoration passed (1failed2passed). Focused repaired run3/3 passed:10017ms25P04 for inherited60s,507ms for inherited500ms, rollback/retry and restoration verified. Full clean candidate9dffd5b: all six commands exit0,91/91 tests,10files,75integration16unit,zero skipped. Vitest106.82s; test command107.686s. Exact raw output in committed evidence. Default500 cases require<6000ms;1000 cases remain commit-or-safe-timeout characterization. No additional smoke or benchmarks executed.
+
+
+## Final Slice 2 repair inspection and closeout
+
+Host/builder: Codex. Independent inspector: Claude, observed model `claude-opus-5-5`, CLI 2.1.302. Frozen worktree `C:/Users/Khang/pw/pghelm-claude-qa` at `fc4aa74`; focused base `5dc9f86`. Code candidate `9dffd5b` passed all 91 tests before inspection. Runner exited 0, elapsed 148.44s, verdict APPROVED. Artifact: `C:/Users/Khang/tmp/pghelm-slice2-inspect-4/claudex-00x7dv8d/result.json`. Snapshot SHA256: `7454b7f49281a7d12bba876ee29f54d6d8dc506ec9f02148661b23044b0d0f31`. Historical plan hash unchanged; the user-approved default amendment is explicitly recorded above.
+
+Full inspector response (including findings, coverage and limitations):
+
+```json
+{
+  "verdict": "APPROVED",
+  "summary": "I found no material defect in the focused repair (5dc9f86 to the frozen snapshot). Both parts look correct.\n\n**Default limit:** `readDispatchConfig` now defaults new sources to 500, and the zod maximum stays 1000. `requireSource` still requires `$5 >= s.initial_batch_limit`, so an existing source provisioned at 1000 fails closed with a fatal SOURCE_BINDING_MISMATCH at 500. That rejection happens before `next_batch_info` and leaves the stored limit unchanged. `provisionSource` produces ticker threshold 250 for a 500 limit. The user approved this change to the plan, and it leaves the atomic protocol and stored identities alone.\n\n**Timeout guard:** the DO block in `dispatchOnce` reads the effective transaction_timeout setting. If the timer is disabled or longer than 10s, it sets the transaction-local value to 0 and then to 10s. Going through 0 stops the running timer, so the 10s value starts a fresh one. A timer of 10s or less is left running with its elapsed time. Values are restored when the transaction ends. Why this holds for the dispatch path:\n- PostgreSQL arms the timer at transaction start from the session/role value, and nothing earlier in this transaction changes transaction_timeout.\n- So the value the guard reads matches the timer that is actually running.\n- Every unit PostgreSQL prints for this setting (ms, s, min, h, d) converts to interval correctly.\n\n**Tests read:**\n- Inherited 60s timer, expected to end between 9s and 11.5s.\n- Shorter 500ms timer with 300ms of delay before the guard and 300ms after staging. This would commit if the guard wrongly restarted the timer.\n- Same-connection restoration of the session setting.\n- The chaos test matcher updated for the new SQL.\n- The bounds test now requires the 500-event cases to commit in under 6000ms. The 1000-event cases accept only a full commit or a server-verified 25P04 with no partial durable state.\n\n**Remaining issues (all low):** operator diagnostics, documentation, and one hardening-compatibility point.",
+  "findings": [
+    {
+      "id": "S2F4-01",
+      "severity": "low",
+      "path": "src/dispatcher.ts",
+      "evidence": "`requireSource` (src/dispatcher.ts:17-28) folds `$5>=s.initial_batch_limit` into the same boolean `valid` as queue/consumer/subscription/OID identity. Both cases throw the same generic 'SOURCE_BINDING_MISMATCH'. Failure scenario: an operator upgrades a source provisioned at 1000 whose environment has no explicit MAX_BATCH_EVENTS. The new default is 500, so `dispatch`, `dispatch-once`, `dispatch-tick`, `publish-demo`, `dispatch-init` and the generation-scoped `ticker` all halt with the same fatal reason that docs/slice-2.md section G uses for 'Consumer/queue recreated'. The runbook answers that case with explicit reconciliation or a new generation. The operator cannot tell from logs that only a configuration value is wrong, and may start an unnecessary reprovisioning. This fails closed and README:43 mentions it, so no data is at risk.",
+      "fix": "Return a separate bounded reason, such as SOURCE_BATCH_LIMIT_BELOW_PROVISIONED, when identity matches but `$5 < initial_batch_limit`. Select the identity check and the limit check as separate columns. Add the new reason to the DispatchFailure fatal set and the CLI safeMessages, and assert it in the existing 1000-source/500-config test in tests/integration/dispatcher.test.ts."
+    },
+    {
+      "id": "S2F4-02",
+      "severity": "low",
+      "path": "docs/slice-2-smoke.md",
+      "evidence": "Step 1 copies .env.example only when .env is missing (`if (!(Test-Path .env))`), so an existing .env keeps whatever it had. A .env copied from the pre-repair .env.example contains MAX_BATCH_EVENTS=1000. README:43 says new sources 'default to MAX_BATCH_EVENTS=500'. A user who provisions outside this walkthrough, or omits the `$env:` line, gets an immutable 1000 initial limit from the stale .env with no warning. The smoke walkthrough itself is protected because a value set in the process environment takes priority over the env file. Separately, step 9's automated failure-suite command lists only dispatcher, dispatcher-chaos and dispatcher-bounds; it leaves out the new tests/integration/dispatcher-timeout.test.ts regression.",
+      "fix": "In README and smoke step 1, tell users to check an existing .env for MAX_BATCH_EVENTS=1000 and change it to 500 before provisioning new sources (existing sources must keep 1000). Add tests/integration/dispatcher-timeout.test.ts to the step 9 vitest command."
+    },
+    {
+      "id": "S2F4-03",
+      "severity": "low",
+      "path": "src/dispatcher.ts",
+      "evidence": "The timer guard (src/dispatcher.ts:157-163) is an anonymous DO block, so it needs USAGE on LANGUAGE plpgsql. Revoking that from PUBLIC is a common hardening step. If a deployment does that, every dispatch transaction fails at stage 'connect' with 42501. The failure has no window and is not an availability error, so runDispatcher halts at once. That is fail-closed, but it is an operating dependency the restricted-runtime grant recipe in docs/slice-2.md does not mention. The restricted-role test passes only because the test container keeps the default PUBLIC grant.",
+      "fix": "Use plain SQL with no procedural language, for example `SELECT set_config('transaction_timeout','0',true), set_config('transaction_timeout','10s',true) WHERE current_setting('transaction_timeout')::interval = interval '0' OR current_setting('transaction_timeout')::interval > interval '10 seconds'`. Alternatively, document the plpgsql USAGE requirement in the grant recipe."
+    }
+  ],
+  "coverage": [
+    "Read src/dispatcher.ts in full: requireSource, provisionSource, DispatchFailure classification, stageMessage, dispatchOnce including the new timer guard, runDispatcher failure budget, publishDemo.",
+    "Read src/config.ts (default 500, zod maximum 1000) and src/db.ts transaction helper (BEGIN, first-error preservation, discarding dead clients).",
+    "Read src/cli.ts to trace every caller of readDispatchConfig/requireSource that the lower default affects: dispatch-init, dispatch-once, dispatch, dispatch-tick, publish-demo, generation-scoped ticker.",
+    "Read tests/integration/dispatcher-timeout.test.ts (new), the changed parts of dispatcher-bounds.test.ts (lines 48-192), the dispatcher-chaos.test.ts matcher change, the dispatcher.test.ts 1000-source/500-config rejection, and the tests/unit/dispatcher.test.ts default assertions.",
+    "Read README.md operational boundaries, docs/slice-2.md sections F/G and the runbook, docs/slice-2-smoke.md in full, the .env.example diff, and the review-log addition.",
+    "Compared the supplied evidence JSON diff (91/91, timing tables) with the docs/slice-2.md figures; they agree.",
+    "Grepped the repository for transaction_timeout, MAX_BATCH_EVENTS and maxBatchEvents usage to find other writers and readers."
+  ],
+  "limitations": [
+    "I could not execute tests, PostgreSQL or git. All test outcomes come from the committed evidence files, and I do not claim any test passed.",
+    "The PostgreSQL 17 timer behavior I relied on is from memory plus the repository's recorded probe and regression evidence, not from runs I did: timer armed at transaction start, assigning a new value does not shorten a running timer, 0 stops it, no re-arm while GUCs are restored at transaction end.",
+    "This is a focused delta review of 5dc9f86 to the frozen snapshot. I did not re-check migrations/0002-inbox.sql, src/envelope.ts, src/smoke.ts, src/ticker.ts, the commit proxy helper or the pinned PgQue internals beyond what the delta touches; earlier inspections recorded in docs/review-log.md cover those.",
+    "I did not check the manifest SHA256 values or the plan file hash against the files on disk.",
+    "The 6000ms headroom assertion depends on the test machine. I did not judge whether it could fail intermittently on slower or loaded machines."
+  ]
+}
+```
+
+Host dispositions:
+- S2F4-01: accepted low-priority diagnostic limitation. The shared error fails closed and does not lose data. Added a runbook instruction to check the configured versus stored batch limit before considering source reconciliation. Separate error classification is deferred; no production code was changed after approval.
+- S2F4-02: clarified stale `.env` handling in README and smoke step 1; included the inherited-timeout regression in smoke step 9. Documentation only; no standalone smoke was run.
+- S2F4-03: documented the timer guard's plpgsql USAGE dependency and explicit grant for hardened deployments. Retained the sequential DO block. The restricted-role tests used the default PUBLIC language grant; the PUBLIC-revoked variant is untested and is not claimed.
+
+Independent Codex two-axis review at clean `9dffd5b`, compared with `5dc9f86`: Spec agent reported zero violations after tracing the timer, default compatibility and regression cases; Standards agent reported zero hard violations or warranted code smells. Both were static reviews, not independent test execution. The timer-test author worked separately from these reviewers; the Standards reviewer excluded its earlier chaos-test authorship except for the host's new matcher adjustment.
+
+Post-inspection edits are limited to this record, status and operating instructions. Claude's approval applies to the frozen snapshot, not these later documentation edits. No source, test, migration or dependency changes follow inspection. Automated evidence remains at `9dffd5b`; no new smoke, benchmark or Slice 3 work was performed. The user can now review Slice 2 and proceed to the separate smoke walkthrough.

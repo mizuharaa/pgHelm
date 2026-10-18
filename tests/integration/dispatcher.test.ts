@@ -73,6 +73,14 @@ it('runs compiled CLI provisioning, publication, tick, restart, safe logs and gr
     finally { clearTimeout(timeout); if (child.exitCode === null) child.kill(); }
   }
   expect(await receipts(config.generation)).toHaveLength(5);
+  await redeliver({ ...config, shardCount: 16, maxBatchEvents: 1000, pollMs: 100 }, published[0]!.sourceId, secret);
+  const conflict = await run('dispatch').catch(error => error as { stdout: string; stderr: string; code: number });
+  expect(conflict).toMatchObject({ code: 1 });
+  const conflictLogs = conflict.stdout.trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>);
+  expect(conflictLogs).toHaveLength(2);
+  expect(conflictLogs.every(log => log.reason === 'SOURCE_CONTENT_CONFLICT' && log.fatal === true)).toBe(true);
+  expect(conflictLogs[0]?.halting).toBe(true);
+  expect(conflict.stdout + conflict.stderr).not.toContain(secret);
 });
 afterAll(async () => { await pool?.end(); await container?.stop(); });
 
@@ -206,7 +214,7 @@ it('rejects changed content at an existing source identity without acknowledging
   await dispatchOnce(pool, config);
   const before = (await pool.query('SELECT last_tick FROM pgque.get_consumer_info($1,$2)', [config.queue, config.consumer])).rows;
   await redeliver(config, id, JSON.stringify(envelope()));
-  await expect(dispatchOnce(pool, config)).rejects.toMatchObject({ fatal: true, stage: 'stage' });
+  await expect(dispatchOnce(pool, config)).rejects.toMatchObject({ fatal: true, stage: 'stage', reason: 'SOURCE_CONTENT_CONFLICT' });
   expect((await receipts(config.generation))[0]?.raw_payload).toBe(raw);
   expect((await pool.query('SELECT last_tick FROM pgque.get_consumer_info($1,$2)', [config.queue, config.consumer])).rows).toEqual(before);
 });
@@ -274,4 +282,30 @@ it('rechecks identity when a consumer is recreated between preflight and allocat
     await expect(dispatchOnce(dedicated, config)).rejects.toMatchObject({ stage: 'binding' });
     expect(await receipts(config.generation)).toHaveLength(0);
   } finally { await dedicated.end(); }
+});
+
+it('preserves timestamp instants under non-ISO DateStyle and ambiguous session zone abbreviations', async () => {
+  const config = await source();
+  const job = { ...envelope(), createdAt: '2026-10-18T12:00:00.123456Z' };
+  await publish(config.queue, JSON.stringify(job));
+  await tick(config.queue);
+  const observer = await pool.connect();
+  let sourceCreated: string;
+  try {
+    await observer.query('BEGIN');
+    sourceCreated = (await observer.query(`SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS instant
+      FROM pgque.receive($1,$2,1000)`, [config.queue, config.consumer])).rows[0]!.instant as string;
+  } finally { await observer.query('ROLLBACK'); observer.release(); }
+  const nonIso = new Pool({ connectionString: container!.getConnectionUri(), max: 1,
+    options: '-c datestyle=SQL,DMY -c timezone=Asia/Kolkata' });
+  try {
+    expect(await dispatchOnce(nonIso, config)).toMatchObject({ accepted: 1 });
+    expect((await pool.query(`SELECT
+      to_char(j.producer_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS producer,
+      to_char(r.source_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS source
+      FROM pghelm.ingress_event r JOIN pghelm.job j USING(job_id) WHERE r.source_generation=$1`, [config.generation])).rows)
+      .toEqual([{ producer: job.createdAt, source: sourceCreated }]);
+    expect((await nonIso.query('SHOW TimeZone')).rows[0]?.TimeZone).toBe('Asia/Kolkata');
+    expect((await nonIso.query('SHOW DateStyle')).rows[0]?.DateStyle).toBe('SQL, DMY');
+  } finally { await nonIso.end(); }
 });

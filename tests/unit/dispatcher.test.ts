@@ -17,3 +17,16 @@ it('requires generation only for dispatch and separates smoke from dispatcher co
   expect(() => readConfig({ ...env, CONSUMER_NAME: 'pghelm_dispatch' })).toThrow(/differ/);
   expect(() => readDispatchConfig({ ...env, SOURCE_GENERATION: '11111111-1111-4111-8111-111111111111', MAX_BATCH_EVENTS: '1001' })).toThrow();
 });
+
+it('labels fatal source conflicts and internal assertions without retaining raw error messages', () => {
+  for (const [message, reason] of [['SOURCE_CONTENT_CONFLICT', 'SOURCE_CONTENT_CONFLICT'],
+    ['SOURCE_BINDING_MISMATCH', 'SOURCE_BINDING_MISMATCH'], ['Invalid received batch identity', 'BATCH_IDENTITY'],
+    ['Incomplete durable source coverage', 'COVERAGE'], ['Batch acknowledgment failed', 'ACK_FAILED']]) {
+    expect(new DispatchFailure('stage', 'window', new Error(message))).toMatchObject({ reason });
+  }
+  expect(new DispatchFailure('receive', 'window', Object.assign(new Error('secret'), { code: '54000' })))
+    .toMatchObject({ reason: 'RECEIVE_OVERFLOW', fatal: true });
+  const unknown = new DispatchFailure('stage', 'window', new Error('secret'));
+  expect(unknown).toMatchObject({ reason: 'unclassified', fatal: false });
+  expect(JSON.stringify(unknown)).not.toContain('secret');
+});

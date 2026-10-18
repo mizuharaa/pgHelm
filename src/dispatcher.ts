@@ -61,15 +61,22 @@ export class DispatchFailure extends Error {
   readonly availability: boolean;
   readonly fingerprint: string;
   readonly fatal: boolean;
+  readonly reason: string;
   constructor(readonly stage: string, readonly window: string | null, error: unknown) {
     super(`Dispatch failed at ${stage}; transaction outcome requires reconciliation`);
     const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
     this.sqlstate = /^[0-9A-Z]{5}$/.test(code) ? code : 'XX000';
     this.availability = /^(08|57P0[123]$|53300$|ECONN|EPIPE$|ETIMEDOUT$|ENET|EHOST)/.test(code)
       || (error instanceof Error && /connection (terminated|closed)|client.*not queryable/i.test(error.message));
-    this.fatal = (stage === 'receive' && code === '54000')
-      || (error instanceof Error && ['SOURCE_BINDING_MISMATCH', 'SOURCE_CONTENT_CONFLICT'].includes(error.message));
-    this.fingerprint = createHash('sha256').update(`${window}:${stage}:${this.sqlstate}`).digest('hex').slice(0, 24);
+    const reasons = new Map([
+      ['SOURCE_CONTENT_CONFLICT', 'SOURCE_CONTENT_CONFLICT'], ['SOURCE_BINDING_MISMATCH', 'SOURCE_BINDING_MISMATCH'],
+      ['Invalid received batch identity', 'BATCH_IDENTITY'], ['Incomplete durable source coverage', 'COVERAGE'],
+      ['Batch acknowledgment failed', 'ACK_FAILED'],
+    ]);
+    this.reason = stage === 'receive' && code === '54000' ? 'RECEIVE_OVERFLOW'
+      : error instanceof Error ? reasons.get(error.message) ?? 'unclassified' : 'unclassified';
+    this.fatal = ['SOURCE_BINDING_MISMATCH', 'SOURCE_CONTENT_CONFLICT', 'RECEIVE_OVERFLOW'].includes(this.reason);
+    this.fingerprint = createHash('sha256').update(`${window}:${stage}:${this.sqlstate}:${this.reason}`).digest('hex').slice(0, 24);
   }
 }
 
@@ -136,6 +143,7 @@ export async function dispatchOnce(pool: Pool, input: DispatchConfig) {
   try {
     return await transaction(pool, async client => {
       await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      await client.query("SET LOCAL DateStyle = 'ISO'; SET LOCAL TimeZone = 'UTC'");
       await client.query("SET LOCAL transaction_timeout = '10s'");
       const counts = { received: 0, accepted: 0, duplicate: 0, quarantined: 0, replayed: 0 };
       stage = 'gate';
@@ -191,9 +199,10 @@ export async function runDispatcher(pool: Pool, config: DispatchConfig, signal: 
         windowFailures = error.window === previousWindow ? windowFailures + 1 : 1;
         previousWindow = error.window;
       }
-      logger.error({ stage: error.stage, window: error.window, sqlstate: error.sqlstate,
-        fingerprint: error.fingerprint, windowFailures }, 'Dispatch transaction failed');
-      if (error.fatal || windowFailures >= 3 || (error.window === null && !error.availability)) throw error;
+      const halting = error.fatal || windowFailures >= 3 || (error.window === null && !error.availability);
+      logger.error({ stage: error.stage, window: error.window, sqlstate: error.sqlstate, reason: error.reason,
+        fatal: error.fatal, halting, fingerprint: error.fingerprint, windowFailures }, 'Dispatch transaction failed');
+      if (halting) throw error;
       if (error.availability) pause = Math.max(pause, Math.min(30_000, 1000 * 2 ** Math.min(unavailable++, 5)));
     }
     try { await delay(pause, undefined, { signal }); }

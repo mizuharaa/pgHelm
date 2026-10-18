@@ -54,33 +54,33 @@ No dependency added by this slice. Unrelated pre-existing package.json/pnpm-lock
 
 ## F. Executed verification
 
-Final proof after inspection repairs ran on candidate `2e9aa0e` in `C:\Users\Khang\pw\pghelm-slice2-verify`, with the committed dependency manifest and frozen lockfile. All 83 tests across nine files passed: 68 integration tests and 15 unit tests, zero skipped. Vitest reported 111.62s; this is test duration, not a throughput benchmark.
+Final proof ran on candidate `67b8297` in `C:\Users\Khang\pw\pghelm-slice2-verify`, using the committed dependency manifest and frozen lockfile. All **87 tests across nine files passed**, with 71 integration cases, 16 unit cases and zero skipped. Vitest reported 126.51s; command duration was 128.698s. This is test duration, not a throughput benchmark.
 
-| Command | Observed result | Exit | Establishes |
-|---|---|---|---|
-| `pnpm install --frozen-lockfile` | Lockfile current; install succeeded, 1.297s | 0 | Committed dependency set installs |
-| `pnpm typecheck` | No diagnostics | 0 | Strict TypeScript checks |
-| `pnpm lint` | No diagnostics | 0 | Configured lint checks |
-| `pnpm build` | Runtime/CLI emitted | 0 | Build succeeds |
-| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-2.json` | 83/83 passed; 9 files; 111.62s Vitest / 113.241s command | 0 | Assertion coverage below |
-| `git diff --check` | No errors | 0 | Diff whitespace hygiene |
+| Command | Observed result | Exit |
+|---|---|---|
+| `pnpm install --frozen-lockfile` | Committed dependencies installed, 1.204s | 0 |
+| `pnpm typecheck` | Strict TypeScript, no diagnostics | 0 |
+| `pnpm lint` | No diagnostics | 0 |
+| `pnpm build` | Runtime and CLI emitted | 0 |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-2.json` | 87 passed; 9 files; zero failures/skips | 0 |
+| `git diff --check` | No whitespace errors | 0 |
 
-Committed raw results: [test results](evidence/slice-2-tests.json), [commands and output](evidence/slice-2-commands.json). Dispatcher coverage is 11 functional/CLI cases, 16 chaos cases and six bounds/order/permission cases. Other integration cases exercise the actual pinned PgQue, migrations, roles and scheduler; the total is not 83 distributed-worker tests. Windows CLI shutdown testing raises the registered SIGTERM event through IPC; it does not claim native POSIX signal delivery on Windows.
+Raw evidence: [test results](evidence/slice-2-tests.json), [commands and output](evidence/slice-2-commands.json). Dispatcher coverage includes 12 functional/CLI, 16 chaos and eight bounds/order/permission cases. Remaining cases cover pinned PgQue, migrations, configuration and scheduler behavior. These are not 87 distributed-worker tests. Windows CLI shutdown raises the registered SIGTERM event through IPC; native POSIX signal delivery is not claimed.
 
-Both maximum tests sent 1,000 exact 65,536-byte envelopes and received all 1,000. Both reached backend-PID-matched server transaction timeout (`25P04`); each cursor was unchanged and zero jobs/receipts committed. Both sampled one transaction-ID lock inside validations 1, 16 and 32; the write-savepoint positive control held two. This is sampled lock evidence, not exhaustive Subtrans proof. The 10ms RSS sampler is not an exact peak-memory bound. **Neither maximum workload committed locally.**
+| Payload | Events | Outcome | Allocation / receive / staging (ms) | Total (ms) | Validations | RSS before / sampled peak (bytes) |
+|---|---:|---|---|---:|---:|---|
+| small-1000, 320B | 1000 | committed | 7 / 20 / 9352 | 9414 | 1000 | 118067200 / 137629696 |
+| default-4k, 4096B | 500 | committed | 7 / 25 / 4527 | 4587 | 500 | 92602368 / 106045440 |
+| compressible, 65536B | 1000 | server_verified_transaction_timeout_atomic_rollback_25P04 | 6 / 291 / 9700 | 10016 | 64 | 104828928 / 232366080 |
+| incompressible, 65536B | 1000 | server_verified_transaction_timeout_atomic_rollback_25P04 | 6 / 373 / 9613 | 10031 | 63 | 88428544 / 227135488 |
 
-| Payload | Allocation / receive / staging until failure | Total | Validations reached | RSS before / sampled peak (bytes) |
-|---|---|---|---|---|
-| Highly compressible repeated text | 7 / 285 / 9,707 ms | 10,023 ms | 39 | 122,077,184 / 244,174,848 |
-| Random-byte base64 text | 7 / 434 / 9,551 ms | 10,033 ms | 37 | 101,244,928 / 236,343,296 |
+Both smaller workloads must commit for their tests to pass. Both maximum-payload workloads received all 1,000 events, then reached a backend-PID-matched PostgreSQL transaction timeout; assertions verified unchanged cursor and zero durable jobs/receipts. The 10-second timeout was not relaxed. Sampled validation XID locks were one, including events 64, 65, 128, 500 and 1,000 in the successful small case; a deliberately writing savepoint held two. PostgreSQL 17's `pg_stat_slru` row is named `subtransaction`; all reported counter deltas were zero for these dispatches. This is scoped observation, not exhaustive proof of every SLRU behavior. RSS sampling every 10ms does not establish an exact peak bound.
 
-These observations locate most measured time in staging for this workload. They do not isolate the cause within serialization, repeated transfer/conversion, SQL or storage. No optimization gain or safe sustained capacity is inferred.
+The new small-batch gate initially failed: 1,000 small events timed out after 767 validations in one observed run. Combining the read-only conversion/identity lookup and the top-level job/receipt insert reduced successful new-event SQL calls from seven to five without changing the transaction boundary. Existing replay tests caught normalization of raw receipt text in the first CTE version; explicit `$9::text::jsonb` preserves the original text and derives canonical job JSON separately. The complete suite passed after that repair. These runs do not establish a controlled performance speedup against another queue.
 
-Environment: Windows host, Node 24.21.0, pnpm 9.15.9, Docker 29.7.2 Linux containers, pinned PostgreSQL 17.11 image and PgQue v0.2.2 commit `dff3a906276068ad2433312bbc7c95a577deff53`. Host CPU AMD Ryzen AI 9 HX 370 (12 cores / 24 logical); Docker reports 24 CPUs and 8,323,264,512 bytes memory. Stress case: one dispatcher connection, 16 configured shards, no handlers, no warmup, one maximum batch, 10s transaction ceiling. These are resource characterization and rollback assertions, not worker-scaling benchmarks.
+Other executed regressions cover year-zero and excessively long fractional timestamps, session-dependent timestamp shifts, binding outages, lost COMMIT replies, swallowed transaction errors, safe CLI error reasons and secret redaction. The non-ISO DateStyle/Asia-Kolkata test first observed a 3h30 timestamp shift; transaction-local ISO/UTC settings fixed it while preserving prior session settings after commit.
 
-Focused development runs reproduced and repaired year-zero timestamp poisoning, misclassified binding connection loss, and ticker startup requiring the unrelated smoke consumer. Transaction regressions reproduced swallowed SQL errors returning a ROLLBACK command tag, asynchronous backend timeout masked by a subsequent query error, and original query failure masked by a later disconnect during rollback. The latter was found by the stress test, reproduced with real SQL plus controlled late-error delivery, then fixed by capturing the original error before rollback. Source inspection and independent review are separate from executable test evidence.
-
-Claude inspection additionally found that a Zod-valid timestamp with 150 fractional-second digits causes PostgreSQL `22007`. The mixed-batch regression failed first, then passed after moving timestamp conversion inside the validation savepoint. Valid microseconds remain exact in the accepted job. A failing CLI diagnostic assertion was repaired with a fixed-message allowlist; an actual authentication error proves SQLSTATE `28P01` is logged while a synthetic secret-marker username is absent. All gates above were rerun after these repairs.
+Environment: Windows host, Node24.21.0, pnpm9.15.9, Docker29.7.2 Linux containers, PostgreSQL17.11 pinned image and PgQuev0.2.2 commit `dff3a906276068ad2433312bbc7c95a577deff53`. Host Ryzen AI9 HX370, 12 cores/24 logical; Docker reports24 CPUs and8,323,264,512 bytes memory. Each batch case uses one dispatcher connection,16 configured shards, no handlers, no warmup and a10s transaction ceiling. No sustained-throughput, worker-scaling, storage-saving or competing-queue speedup claim is established.
 
 ## G. Failure audit and operating limits
 
@@ -110,9 +110,9 @@ Provisioning sets ticker_max_count to half the configured batch limit (minimum 1
 
 For overflow: stop/reduce producers, restore the coordinated ticker, inspect retained batch/window and database resources. A configured limit below 1,000 may be explicitly raised up to 1,000; it cannot fall below the provisioning limit. Future ticker changes cannot split an existing oversized batch. A window above 1,000 has no implemented recovery path in this slice: preserve it and request a separately reviewed higher-budget or streaming protocol. Never manually ack, drop the queue, reposition the cursor or delete receipts to force progress.
 
-For transaction/statement timeout or resource exhaustion within the event-count ceiling: stop the halted dispatcher, preserve its window and inspect PostgreSQL errors, lock waits, disk and temporary-file usage. Do not blindly restart three-failure poison windows. Raising MAX_BATCH_EVENTS does not fix a time or memory budget, and changing future ticks cannot shrink the existing window. Remove an independently diagnosed transient cause, or require a separately reviewed resource-budget/streaming change before retrying. There is no automatic recovery for a persistently over-budget window. The default ticker threshold of 500 is not a measured safe batch capacity.
+For transaction/statement timeout or resource exhaustion within the event-count ceiling: stop the halted dispatcher, preserve its window and inspect PostgreSQL errors, lock waits, disk and temporary-file usage. Do not blindly restart three-failure poison windows. Raising MAX_BATCH_EVENTS does not fix a time or memory budget, and changing future ticks cannot shrink the existing window. Remove an independently diagnosed transient cause, or require a separately reviewed resource-budget/streaming change before retrying. There is no automatic recovery for a persistently over-budget window. A 500-event, 4KiB synthetic batch committed in the recorded test; that observation does not guarantee capacity for every payload or deployment.
 
-The first stress payload repeated `x` and was highly compressible; the follow-up includes random-byte base64 text and measures receive separately from staging. Neither test establishes worst-case memory/storage behavior. Current SQL sends raw payload parameters back to PostgreSQL up to five times per event and performs repeated jsonb conversions. This overhead remains; optimization is deferred until measured and reviewed, without changing the atomic handoff protocol.
+The first stress payload repeated `x` and was highly compressible; the follow-up includes random-byte base64 text and measures receive separately from staging. Neither test establishes worst-case memory/storage behavior. The revised accepted-event path transfers raw payload parameters three times and uses five SQL calls. Repeated conversion and transfer still have a cost; no comparative speedup is claimed. The combined writes occur after the read-only savepoint is released.
 
 Do not change source identity, shard count or cursor position administratively while dispatch runs. Numeric/OID reuse and an administrator deliberately restoring matching metadata are outside this identity check's threat model. For a missing/recreated source, preserve old data and reconcile it explicitly; a new generation only provisions a newly created queue. Upstream administrative cursor repositioning can retain the same IDs and is forbidden.
 
@@ -139,7 +139,7 @@ Assign the role to a separately provisioned login. PostgreSQL role defaults are 
 
 **Visibility versus sequence:** producer A can allocate event 10 and stay uncommitted while B commits event 11. PgQue's snapshots can expose 11 first and 10 later. We sort only inside a received batch and assign local ingestion order behind the gate; we never skip 10 by treating event IDs as a commit-order cursor. Strict producer FIFO is not claimed.
 
-**Savepoints:** malformed input can abort a PostgreSQL transaction unless isolated. Our per-event savepoint contains only read-only jsonb/timestamp conversion and lookups, then releases before inserting. PostgreSQL returns its validated timestamp as text, preserving microseconds without a JavaScript Date conversion; the INSERT uses that normalized value. Demonstrated input-conversion SQLSTATEs 22P02, 22P05, 22003 and 22007 quarantine; timeouts and resource failures roll back the whole batch. This avoids accumulating write subtransactions per event.
+**Savepoints:** malformed input can abort a PostgreSQL transaction unless isolated. Our per-event savepoint contains only read-only jsonb/timestamp conversion and lookups, then releases before inserting. Transaction-local ISO DateStyle and UTC make PostgreSQL timestamp text unambiguous, preserving microseconds without a JavaScript Date conversion; the INSERT uses that normalized value. Demonstrated input-conversion SQLSTATEs 22P02, 22P05, 22003 and 22007 quarantine; timeouts and resource failures roll back the whole batch. This avoids accumulating write subtransactions per event.
 
 ## I. Verify locally
 
@@ -147,7 +147,11 @@ Use the exact PowerShell steps in [slice-2-smoke.md](slice-2-smoke.md). Automate
 
 ## J. Status
 
-Implementation and local automated verification are complete: 83/83 tests and all gates passed in a clean candidate worktree. Codex Standards and Spec source reviews found no remaining material findings, including incremental reviews of the transaction-helper, timestamp and diagnostic repairs. Claude round 1 requested repairs; all three findings were accepted and addressed, and fresh round 2 inspection is pending. User manual smoke has not been run. Maximum-payload throughput is not demonstrated: both workloads safely timed out. Workers, leases, application retries, watchdogs, observability dashboards and throughput/storage benchmarks are deferred.
+- **Complete and tested:** Slice2 implementation and automated gates, 87/87 tests at67b8297.
+- **Independent static QA:** Codex reviewed7934109...67b8297 and found no new correctness defect; it did not rerun tests.
+- **Review hold:** Claude inspection2 returned REVISE. Its three findings were addressed with successful high-count tests, transaction-local timestamp settings and safe halt-reason logs. These later repairs have not received fresh Claude inspection. Both configured inspections and repair rounds are used; no final cross-provider approval is claimed. One additional focused inspection requires the user's decision under the invoked Claudex workflow.
+- **Not run:** user's manual smoke. Slice2 is not declared fully accepted while final independent review remains open.
+- **Deferred:** shard workers, fencing, execution retries, watchdogs, dashboards and comparative/sustained benchmarks. Maximum64KiB batches still time out safely and require operator reconciliation; automatic progress for those windows is not implemented.
 
 ## K. Next proposal
 

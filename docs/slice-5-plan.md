@@ -1,6 +1,6 @@
 # Slice 5 proposal: watchdog and automated recovery
 
-Status: proposal only, not approved or implemented. Slice 4 must first resolve S4R3-01 and pass fresh independent inspection. This document records parallel read-only SQL and runtime planning; it does not authorize another slice.
+Status: approved by "Run it urself then proceed" after Slice 4 closed with passing proof and Claude approval. Baseline: 32b2c05. Preserve main's existing package/lock edits and use isolated worktrees. Rerun the Slice 4 regression/actual CLI proof before implementation. This authorizes Slice 5 only; stop before Slice 6.
 
 ## Smallest useful scope
 
@@ -53,7 +53,19 @@ Log per-pass scanned/busy/recovered/abandoned counts and retry/stall indicators.
 8. With no executor, a watchdog still expires ownership and records abandonment; it reports pending/exhausted work without falsely claiming execution recovery.
 9. Save actual database timestamps for expiry, watchdog action, replacement acquisition and accepted completion. Capture the killed worker's final committed expiry after it exits so a last heartbeat cannot skew the baseline. Report raw samples and environment, not an inferred SLA or percentile from too few trials.
 
-Run focused real-PostgreSQL tests, then typecheck/lint/build and the full regression suite. Use Codex implementation with a fresh Claude inspection in a separate worktree and explicitly agree the loop budget before implementation. Stop with the Slice 5 A-K report before Slice 6.
+Run focused real-PostgreSQL tests, then typecheck/lint/build and the full regression suite. Use Codex implementation with a fresh Claude inspection in a separate worktree. Bound this slice to three repair rounds and four final inspections; stop and report unresolved issues if exhausted. This is a user-approved standalone specification, not a claim of prior Claude plan approval. Stop with the Slice 5 A-K report before Slice 6.
+
+## Implementation contracts and ownership
+
+The accepted seams are explicit SQL transitions, the single-pass/watchdog runtime API, actual CLI/processes, and durable PostgreSQL state. Tests use the master prompt's authorized database inspection and fault injection; no mocked lock correctness.
+
+- SQL lane owns migrations/0005-watchdog.sql, infra/watchdog-role.sql and tests/integration/watchdog-sql.test.ts. Keep migrations 0001-0004 byte-identical. SQL API: pghelm.expire_shard(integer) returns JSON with status (expired/current/unowned/busy/missing) and shardId. An expired result also includes epoch (new generation as text), previousOwner, attemptId and jobId (nullable), expiredAt and recoveredAt (database timestamp text). Missing and busy do not imply health. Validate READ COMMITTED and shard range. Expiry always uses database time after locking.
+- Runtime lane owns src/watchdog.ts, src/config.ts, src/cli.ts and tests/unit/watchdog-config.test.ts. Export expireShard(pool, shardId), watchdogPass(pool, config, afterShardId=-1, signal?), and runWatchdog(pool, config, signal, logger?). Config: databaseUrl, poolMax (default2), pageSize (default32,max256), pollMs (default250,min10,max60000). A page result includes nextCursor (-1 when page empty/end reached), scanned, busy, recovered, abandoned and bounded observed lag/retry/stall indicators. Full pages advance to the last ID; the next empty page wraps. Do not label page counts global totals. Stop between shard transactions on cancellation.
+- Host owns runtime/process integration tests and helpers, README/.env/report/evidence and necessary existing-test updates for the new migration/function inventory. SQL lane verifies migration over historical success/failure/abandonment; host preserves the earlier tests' meanings.
+
+The watchdog role has SELECT on shard state and only job columns needed for indexed head/lag lookup (job_id,shard_id,ingest_seq,staged_at). It can execute expire_shard but no worker transition or PgQue function, read no envelope, and mutate no table directly. Provisioning must work with PUBLIC language usage revoked. Startup rejects missing/excessive permissions using the existing coordination guard where possible; additionally reject worker transition grants. Normal read and transition SQL use existing bounded transaction helpers. Read statuses are observations, never permission to mutate outside expire_shard.
+
+Transient connection/class08, serialization40, lock-timeout55P03, shutdown57P01-03 and bounded timeout57014/25P04 errors may retry after the configured pause. All other SQL/configuration/privilege errors stop with safe diagnostics. Failed passes may have partially committed earlier per-shard transactions: log unknown/partial outcome, never fabricate rollback or successful counts; rescan from the prior cursor safely. Recovery events, not multiplied process logs, are authoritative. No overlapping passes or unbounded backoff loop.
 
 ## Risks and limits
 

@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Pool, PoolClient } from 'pg';
 import { pino, type Logger } from 'pino';
 import { dispatchConfigSchema, type DispatchConfig } from './config.js';
-import { transaction } from './db.js';
+import { boundTransactionTime, transaction } from './db.js';
 import { validateEnvelope } from './envelope.js';
 
 type Message = { msg_id: string; batch_id: string; type: string | null; payload: string | null; created_at: string | null };
@@ -38,6 +38,9 @@ export async function provisionSource(pool: Pool, input: DispatchConfig): Promis
     await client.query('INSERT INTO pghelm.engine(shard_count) VALUES($1) ON CONFLICT DO NOTHING', [config.shardCount]);
     const engine = await client.query('SELECT shard_count, routing_version FROM pghelm.engine');
     if (engine.rows[0]?.shard_count !== config.shardCount || engine.rows[0]?.routing_version !== 1) throw new Error('ENGINE_CONFIG_MISMATCH');
+    await client.query(`INSERT INTO pghelm.shard(shard_id,shard_count,routing_version)
+      SELECT generate_series(0,shard_count-1),shard_count,routing_version FROM pghelm.engine
+      ON CONFLICT DO NOTHING`);
     if ((await client.query('SELECT 1 FROM pghelm.source WHERE source_generation=$1', [config.generation])).rowCount) {
       await requireSource(client, config);
       return;
@@ -153,14 +156,7 @@ export async function dispatchOnce(pool: Pool, input: DispatchConfig) {
     return await transaction(pool, async client => {
       await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       await client.query("SET LOCAL DateStyle = 'ISO'; SET LOCAL TimeZone = 'UTC'");
-      // PostgreSQL does not shorten an active timer on assignment; leave stricter deadlines running.
-      await client.query(`DO $$ BEGIN
-        IF current_setting('transaction_timeout')::interval = interval '0'
-          OR current_setting('transaction_timeout')::interval > interval '10 seconds' THEN
-          PERFORM set_config('transaction_timeout', '0', true);
-          PERFORM set_config('transaction_timeout', '10s', true);
-        END IF;
-      END $$`);
+      await boundTransactionTime(client);
       const counts = { received: 0, accepted: 0, duplicate: 0, quarantined: 0, replayed: 0 };
       stage = 'gate';
       const gate = await client.query('SELECT pg_try_advisory_xact_lock(1346848837,2) AS locked');

@@ -50,3 +50,21 @@ export function readDispatchConfig(env: NodeJS.ProcessEnv = process.env): Dispat
   if (!parsed.success) throw new Error('Invalid dispatcher configuration: explicit SOURCE_GENERATION and bounded settings required');
   return parsed.data;
 }
+
+export const workerConfigSchema = z.object({
+  databaseUrl: z.string().min(1), poolMax: z.number().int().min(1).max(16),
+  shardId: z.number().int().min(0).max(4095),
+  ttlMs: z.number().int().min(100).max(60_000), renewMs: z.number().int().min(10).max(20_000),
+}).refine(value => value.renewMs * 3 <= value.ttlMs);
+export type WorkerConfig = z.infer<typeof workerConfigSchema>;
+
+export function readWorkerConfig(shardId: string | undefined, env: NodeJS.ProcessEnv = process.env): WorkerConfig {
+  const parsed = workerConfigSchema.safeParse({
+    databaseUrl: env.WORKER_DATABASE_URL, poolMax: Number(env.POOL_MAX ?? 4),
+    shardId: shardId === undefined || shardId.trim() === '' ? NaN : Number(shardId),
+    ttlMs: Number(env.LEASE_TTL_MS ?? 15_000), renewMs: Number(env.LEASE_RENEW_MS ?? 5_000),
+  });
+  if (!parsed.success) throw new Error('Invalid worker configuration: separate WORKER_DATABASE_URL and bounded lease settings required');
+  validateLocalDatabaseUrl(parsed.data.databaseUrl);
+  return parsed.data;
+}

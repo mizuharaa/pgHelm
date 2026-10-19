@@ -2,7 +2,7 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 2 transactional execution inbox. Jobs are durably staged, deduplicated or quarantined before acknowledgment. Distributed workers, execution retries and benchmarks are not implemented yet.**
+**Status: Slice 3 shard ownership and fenced acceptance under verification. The lease-only worker coordinates ownership; it does not run job handlers. Execution retries, watchdogs and benchmarks are not implemented yet.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 
@@ -38,6 +38,8 @@ pnpm test:integration
 Integration suites create dedicated pinned PostgreSQL containers and stop only those containers afterward. They ignore development/production connection URLs. Cases sharing a database run sequentially; races use explicitly coordinated connections. Tests cover commit-order inversion, rollback, batch overflow, restart, migration locking, timeouts, permissions, and scheduler lifecycle. Test durations are not throughput benchmarks.
 
 ## Operational boundaries
+
+See [Slice 3](docs/slice-3.md) for the lease-only CLI, restricted role setup, transition protocol and evidence. The existing [Slice 2 smoke](docs/slice-2-smoke.md) still verifies durable ingestion. A successful start intent or lease acquisition is not proof that application logic ran.
 
 - Migration advisory key: `(1346848837, 1)`; active dispatcher key: `(1346848837, 2)`; scheduler key: `(1346848837, 3)`.
 - New dispatch sources default to `MAX_BATCH_EVENTS=500` (ticker count trigger 250); 1,000 remains an explicit ceiling, not a capacity promise. Existing sources provisioned at 1,000 must keep `MAX_BATCH_EVENTS=1000`; lowering it fails the source-binding check. Never rewrite the stored limit or cursor to bypass that check. An existing `.env` may still explicitly set 1,000: check it before provisioning a new source, and select 500 for the new-source default while preserving 1,000 for existing bindings.

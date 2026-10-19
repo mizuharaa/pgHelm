@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { readConfig, validateLocalDatabaseUrl } from '../../src/config.js';
+import { readConfig, readWorkerConfig, validateLocalDatabaseUrl } from '../../src/config.js';
 
 describe('local-only configuration', () => {
+  it('requires separate worker credentials and validates renewal headroom without admin configuration', () => {
+    const env = { WORKER_DATABASE_URL: 'postgresql://worker:p@localhost/pghelm' };
+    expect(readWorkerConfig('0', env)).toEqual({ databaseUrl: env.WORKER_DATABASE_URL,
+      poolMax: 4, shardId: 0, ttlMs: 15_000, renewMs: 5_000 });
+    expect(() => readWorkerConfig('0', { DATABASE_URL: env.WORKER_DATABASE_URL })).toThrow();
+    expect(() => readWorkerConfig('0', { ...env, LEASE_TTL_MS: '300', LEASE_RENEW_MS: '101' })).toThrow();
+    expect(() => readWorkerConfig('-1', env)).toThrow();
+  });
   it('accepts the dedicated development database and bounded defaults', () => {
     expect(readConfig({ DATABASE_URL: 'postgresql://u:p@127.0.0.1:55432/pghelm' })).toMatchObject({
       queue: 'pghelm_demo', consumer: 'pghelm_demo_consumer', poolMax: 4,

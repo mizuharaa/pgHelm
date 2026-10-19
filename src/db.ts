@@ -3,6 +3,17 @@ import { pino } from 'pino';
 
 const logger = pino();
 
+export async function boundTransactionTime(client: PoolClient): Promise<void> {
+  // PostgreSQL does not shorten an active timer on assignment; preserve stricter deadlines.
+  await client.query(`DO $$ BEGIN
+    IF current_setting('transaction_timeout')::interval = interval '0'
+      OR current_setting('transaction_timeout')::interval > interval '10 seconds' THEN
+      PERFORM set_config('transaction_timeout', '0', true);
+      PERFORM set_config('transaction_timeout', '10s', true);
+    END IF;
+  END $$`);
+}
+
 export function createPool(connectionString: string, options: {
   max?: number; statementTimeoutMs?: number; lockTimeoutMs?: number;
 } = {}): Pool {

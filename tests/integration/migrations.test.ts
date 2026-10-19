@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { randomUUID } from 'node:crypto';
 import { createPool, transaction } from '../../src/db.js';
 import { migrate } from '../../src/migrate.js';
 
@@ -51,6 +52,58 @@ afterAll(async () => {
 });
 
 describe.sequential('S1-01 pinned installation', () => {
+  it('rejects an unknown migration target before applying any SQL', async () => {
+    await expect(migrate(pool, undefined, '9999-missing.sql')).rejects.toThrow('Unknown migration target');
+  });
+  it('upgrades a committed Slice 2 inbox through the real ledger without changing jobs, receipts or cursor', async () => {
+    const f = await fixture();
+    try {
+      await migrate(f.pool, undefined, '0002-inbox.sql');
+      expect((await f.pool.query("SELECT to_regclass('pghelm.shard') AS relation")).rows).toEqual([{ relation: null }]);
+      await f.pool.query('INSERT INTO pghelm.engine(shard_count) VALUES(16)');
+      await f.pool.query("SELECT pgque.create_queue('upgrade_fixture')");
+      await f.pool.query("SELECT pgque.subscribe('upgrade_fixture','dispatcher')");
+      const sourceId = randomUUID();
+      const jobId = randomUUID();
+      const payload = JSON.stringify({ jobId, type: 'demo.text', schemaVersion: 1, payload: { text: 'upgrade' } });
+      await f.pool.query(`INSERT INTO pghelm.source(source_generation,queue_name,consumer_name,queue_id,
+        subscription_id,consumer_id,queue_relation_oid,initial_batch_limit,ticker_max_count)
+        SELECT $1,q.queue_name,c.co_name,q.queue_id,s.sub_id,c.co_id,to_regclass(q.queue_data_pfx)::oid,500,250
+        FROM pgque.queue q JOIN pgque.subscription s ON s.sub_queue=q.queue_id
+        JOIN pgque.consumer c ON c.co_id=s.sub_consumer WHERE q.queue_name='upgrade_fixture'`, [sourceId]);
+      await f.pool.query("SELECT pgque.send('upgrade_fixture','pghelm.job',$1::text)", [payload]);
+      await f.pool.query("SELECT pgque.force_tick('upgrade_fixture')");
+      await f.pool.query("SELECT pgque.ticker('upgrade_fixture')");
+      await transaction(f.pool, async client => {
+        const [event] = (await client.query("SELECT * FROM pgque.receive('upgrade_fixture','dispatcher',500)")).rows;
+        expect(event).toBeDefined();
+        await client.query(`INSERT INTO pghelm.job(job_id,idempotency_scope,idempotency_key,job_type,
+          schema_version,shard_count,shard_id,producer_created_at,envelope)
+          VALUES($1::uuid,'upgrade',$1::uuid::text,'demo.text',1,16,0,clock_timestamp(),$2::jsonb)`, [jobId, payload]);
+        await client.query(`INSERT INTO pghelm.ingress_event(source_generation,msg_id,batch_id,raw_payload,
+          raw_type,source_created_at,disposition,job_id) VALUES($1,$2,$3,$4,'pghelm.job',$5,'accepted',$6)`,
+        [sourceId, event.msg_id, event.batch_id, payload, event.created_at, jobId]);
+        expect((await client.query('SELECT pgque.ack($1) AS ack', [event.batch_id])).rows).toEqual([{ ack: 1 }]);
+      });
+      const snapshot = async () => ({
+        jobs: (await f.pool.query('SELECT * FROM pghelm.job')).rows,
+        receipts: (await f.pool.query('SELECT * FROM pghelm.ingress_event')).rows,
+        cursor: (await f.pool.query("SELECT last_tick,current_batch,next_tick FROM pgque.get_consumer_info('upgrade_fixture','dispatcher')")).rows,
+        ledger: (await f.pool.query("SELECT * FROM public.pghelm_migration WHERE name<='0002-inbox.sql' ORDER BY name")).rows,
+      });
+      const before = await snapshot();
+      await migrate(f.pool);
+      expect(await snapshot()).toEqual(before);
+      expect((await f.pool.query('SELECT count(*)::int AS count,min(shard_id) AS first,max(shard_id) AS last FROM pghelm.shard')).rows)
+        .toEqual([{ count: 16, first: 0, last: 15 }]);
+      expect((await f.pool.query("SELECT convalidated FROM pg_constraint WHERE conname='job_shard_fk'")).rows)
+        .toEqual([{ convalidated: true }]);
+      await migrate(f.pool);
+      expect(await snapshot()).toEqual(before);
+      await expect(migrate(f.pool, undefined, '0002-inbox.sql')).rejects.toThrow('already beyond');
+      expect(await snapshot()).toEqual(before);
+    } finally { await f.close(); }
+  });
   it('installs PgQue on PostgreSQL 17 and reruns without replacing the migration ledger', async () => {
     expect((await pool.query<{ server_version: string }>('SHOW server_version')).rows[0]?.server_version).toMatch(/^17\./);
     await migrate(pool);

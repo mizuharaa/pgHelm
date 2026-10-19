@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const vendorHash = '1f96dde1e57d0e97e6418a4e02b76fe2bf2e7688c5fbdc812160c57baba84030';
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
-export async function migrate(pool: Pool, migrationDirectory?: string): Promise<void> {
+export async function migrate(pool: Pool, migrationDirectory?: string, through?: string): Promise<void> {
   const directory = migrationDirectory ?? join(root, 'migrations');
   const migrations: { name: string; bytes: Buffer; sha256: string }[] = [];
   if (migrationDirectory === undefined) {
@@ -28,6 +28,7 @@ export async function migrate(pool: Pool, migrationDirectory?: string): Promise<
     const bytes = await readFile(join(directory, name));
     migrations.push({ name, bytes, sha256: digest(bytes) });
   }
+  if (through !== undefined && !migrations.some(item => item.name === through)) throw new Error('Unknown migration target');
   await transaction(pool, async (client) => {
     await client.query("SET LOCAL lock_timeout = '15s'");
     await client.query("SET LOCAL statement_timeout = '30s'");
@@ -38,12 +39,14 @@ export async function migrate(pool: Pool, migrationDirectory?: string): Promise<
       applied_at timestamptz NOT NULL DEFAULT clock_timestamp()
     )`);
     const applied = (await client.query<{ name: string; sha256: string }>('SELECT name, sha256 FROM public.pghelm_migration ORDER BY name')).rows;
+    if (through !== undefined && applied.some(item => item.name > through)) throw new Error('Database is already beyond migration target');
     for (const previous of applied) {
       if (migrations.find((item) => item.name === previous.name)?.sha256 !== previous.sha256) {
         throw new Error(`Applied migration checksum changed or file missing: ${previous.name}`);
       }
     }
     for (const migration of migrations) {
+      if (through !== undefined && migration.name > through) break;
       if (applied.some((item) => item.name === migration.name)) continue;
       if (applied.some((item) => item.name > migration.name)) throw new Error(`Out-of-order migration: ${migration.name}`);
       await client.query(migration.bytes.toString('utf8'));

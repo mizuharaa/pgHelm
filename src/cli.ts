@@ -1,14 +1,30 @@
 import { pino } from 'pino';
-import { readConfig, readDispatchConfig } from './config.js';
+import { readConfig, readDispatchConfig, readWorkerConfig } from './config.js';
 import { createPool, transaction } from './db.js';
 import { migrate } from './migrate.js';
 import { requireConsumer, runTicker, schedulerCall } from './ticker.js';
 import { requireSmokeQueue, smoke } from './smoke.js';
 import { DispatchFailure, dispatchOnce, provisionSource, publishDemo, requireSource, runDispatcher } from './dispatcher.js';
+import { runLeaseWorker } from './worker.js';
 
 const logger = pino();
 async function main() {
   const command = process.argv[2];
+  if (command === 'lease-worker') {
+    const config = readWorkerConfig(process.argv[3]);
+    const pool = createPool(config.databaseUrl, { max: config.poolMax });
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    try { await runLeaseWorker(pool, config, controller.signal, logger); }
+    finally {
+      process.removeListener('SIGINT', stop);
+      process.removeListener('SIGTERM', stop);
+      await pool.end();
+    }
+    return;
+  }
   if (!['migrate', 'ticker', 'smoke', 'dispatch-init', 'dispatch-once', 'dispatch', 'dispatch-tick', 'publish-demo'].includes(command ?? '')) {
     throw new Error('Unknown command');
   }
@@ -73,6 +89,9 @@ main().catch((error: unknown) => {
   // Database messages/details can contain raw input; only safe structured diagnostics leave this boundary.
   const safeMessages = new Set([
     'Unknown command', 'ENGINE_CONFIG_MISMATCH', 'SOURCE_BINDING_MISMATCH',
+    'WORKER_PRIVILEGES_TOO_BROAD', 'SHARD_NOT_FOUND', 'LEASE_NOT_CURRENT', 'ATTEMPT_ACTIVE',
+    'ATTEMPT_MISMATCH', 'HEAD_MISMATCH',
+    'Invalid worker configuration: separate WORKER_DATABASE_URL and bounded lease settings required',
     'Use an explicit local pghelm database URL without query parameters',
     'Invalid configuration: set DATABASE_URL and valid queue, consumer, and pool bounds',
     'Smoke and dispatch queue/consumer names must differ',

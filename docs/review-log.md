@@ -1452,3 +1452,43 @@ Read-only static review; no tests, SQL or CLI executed, and no content edited.
 ### Host disposition
 
 No product findings remain from either Codex review. Refresh evidence from the repair proof run before fresh Claude inspection. Reviews are static evidence and do not replace actual checks.
+
+## Slice 3 Claude final inspection — round 2 and closeout
+
+Inspected snapshot `7644d20` (product/tests `2caf2f0`), baseline `07a1a31`; artifact `C:/Users/Khang/tmp/pghelm-slice3-inspect-2/claudex-qq7z37xh/result.json`. Completed in 438.23s. Requested model/effort: CLI defaults; observed models: claude-opus-5-5. Verdict APPROVED. Static review, not independent test execution.
+
+Complete response:
+
+```json
+{
+  "verdict": "APPROVED",
+  "summary": "I re-inspected the whole repair snapshot, not only the dispositions, and found no remaining material defect.\n\n**Fencing.** I found no path to two valid owners of one shard, or to a stale completion being accepted.\n- Every public transition first locks the immutable shard row. Acquire uses FOR NO KEY UPDATE SKIP LOCKED; the other four go through lock_owned_shard or lock directly. Only after the lock does each one call clock_timestamp().\n- Under READ COMMITTED, a call that waited for the lock re-reads the latest committed row. Each statement in the VOLATILE functions also takes a fresh snapshot, so later checks for attempts and terminal records see committed state.\n- Takeover writes the abandoned outcome, increments the epoch and appends the ownership event in one transaction.\n- Renew never brings back an expired lease. Release refuses while an attempt is active.\n- start_attempt picks the earliest job above progress_seq and refuses any other retained head. That is safe because ingest_seq is CACHE 1, assigned only inside dispatcher transactions serialized by the advisory gate, and becomes visible in commit order.\n- complete_attempt re-checks owner, epoch and expiry under the lock immediately before writing. It writes outcome, terminal and progress together.\n- already_started and already_completed only report records that already exist; they never authorize a new start or completion.\n- The positional INSERT column order matches the DDL. The composite FKs enforce matching job/attempt/shard, and that a terminal record points to a success outcome.\n- No unique key or index on shard includes a mutable column. Lease updates therefore stay compatible with the KEY SHARE locks taken by dispatcher FK checks. That FK check runs as the table owner, so the Slice 2 dispatcher role needs no new grant.\n\n**Repair round 1.**\n- S3F-01 (column-level grants): resolved. The preflight now also calls has_any_column_privilege for INSERT/UPDATE/REFERENCES, with a matching CLI test.\n- S3F-02 (PL/pgSQL usage): resolved. The role artifact grants it explicitly, tested with PUBLIC usage revoked.\n- S3F-03 (proof record): resolved. Fresh host typecheck, lint, build, the focused run, the full suite and diff --check are recorded for 2caf2f0.\n- S3F-04 (test gaps): resolved. Unsupported isolation is now tested on all five functions, dispatch runs alongside held start/complete transactions, and a correct-owner/wrong-epoch call is rejected without durable changes.\n\n**CLI and migrations.** The lease-worker branch runs before readConfig or any admin pool is built, so DATABASE_URL is never read. The worker loop runs one operation at a time, sleeps with abort support, stops on any failed or ambiguous transition and releases only a lease it knows is valid. migrate's `through` option rejects unknown targets and databases already past the target, and keeps the vendor install and checksum ledger checks.\n\n**Docs.** docs/slice-3.md sections G and J still say the Claude reinspection is pending. That is the expected closeout step, not an implementation defect.",
+  "findings": [],
+  "coverage": [
+    "docs/slice-3-plan.md (supplied text) compared clause by clause with the implementation and tests",
+    "migrations/0003-leases.sql: every table, CHECK, composite FK, the backfill before the job FK, all five SECURITY DEFINER transitions and the lock_owned_shard helper. Traced lock ordering, fresh-time checks, READ COMMITTED re-reads after a lock wait, abandonment/epoch atomicity, reconciliation paths, overflow and positional INSERT column order",
+    "migrations/0002-inbox.sql: engine unique key behind the shard FK, ingest_seq CACHE 1 default, the job_shard_order index used by the head seek",
+    "src/dispatcher.ts: provisionSource shard bootstrap and its placement under advisory locks 1/2; the dispatchOnce gate is taken before any job insert/nextval, which is what makes ingest_seq commit-ordered; the timer extraction is byte-equivalent",
+    "src/db.ts: transaction COMMIT verification, pool timeouts, boundTransactionTime",
+    "src/leases.ts: Zod validation, bigint-as-string epoch, transition timeouts, inspectAttempt, privilege preflight SQL including the column-level fix and fail-closed NULL handling",
+    "src/worker.ts and src/cli.ts: early lease-worker branch, signal handling, drain/release, the safe-message list and exit code",
+    "src/config.ts (readWorkerConfig, renew ≤ TTL/3, URL validation) and src/migrate.ts (`through` semantics, ordering and checksum interaction)",
+    "infra/worker-role.sql against the plan's grant list and docs/slice-2.md's dispatcher-role recipe",
+    "Grep of every writer of pghelm.engine/shard/job across src and tests",
+    "tests/integration/leases.test.ts, worker.test.ts, the migrations.test.ts diff and tests/unit/config.test.ts, mapped to plan verification items 1-9",
+    "docs/slice-0.md table model, ownership state machine and timeline; docs/slice-3.md; README/AGENTS/.env.example; docs/evidence command and test JSON; review-log additions"
+  ],
+  "limitations": [
+    "Static review only. I did not run SQL, tests, the CLI or containers. Pass counts come from the recorded evidence JSON, not from my own execution.",
+    "I did not verify the plan, manifest or diff SHA256 values against the files on disk, and I did not inspect commit 7644d20 separately from the supplied diff.",
+    "The startup privilege check covers the planned scope: the pghelm schema plus membership in the PgQue roles. By design it does not cover direct grants on pgque objects, the public.pghelm_migration ledger, schema-owner membership through NOINHERIT, or role attributes such as CREATEROLE. The plan treats these as trusted administrative provisioning.",
+    "Rollback and backend-death atomicity is demonstrated for acquire, start and complete. renew and release rely on the same PostgreSQL transaction atomicity and were not exercised separately.",
+    "Worker liveness under extreme settings (for example TTL near 100 ms with a 1 s lock_timeout) was reasoned about only. Any failure there makes the worker stop rather than act on a stale lease.",
+    "I did not re-read src/ticker.ts, src/smoke.ts, vendor/pgque/pgque.sql or the unchanged Slice 1/2 test suites line by line."
+  ]
+}
+```
+
+Host closeout: three of five plan-review rounds, one of two repair rounds and two of two final inspection rounds used. Plan remains the exact approved SHA256 c72dabd8ddb9c2482043cea3584d60c957041c3bd1fa46d2f457e7c8f316358e. All final proof commands pass; 126/126 full tests and 32/32 focused tests, no failures or skipped full-suite cases. Two reproduced privilege issues repaired; no transition algorithm changes during repair. No dependencies added.
+
+After this inspection, only README, this append-only review log and the Slice 3 report receive final status/report text. These documentation-only closeout edits were not independently reinspected. Product, SQL, grants, tests and proof evidence remain the inspected versions; verify with `git diff 7644d20 HEAD -- src migrations infra tests package.json pnpm-lock.yaml docs/evidence`. No later-slice implementation, manual Compose walkthrough, POSIX signal-delivery validation, throughput benchmark, production availability proof or external side-effect guarantee is claimed. Main's pre-existing package.json/pnpm-lock.yaml edits are preserved and excluded from this committed-candidate verification. Slice 4 requires explicit user approval.

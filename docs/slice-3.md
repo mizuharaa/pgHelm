@@ -79,7 +79,7 @@ Focused development runs observed expected RED failures for the missing lease fu
 
 ## G. Failure audit and limits
 
-Claude identified a missing column-level write privilege check and an implicit dependency on PUBLIC language usage. Both were reproduced and fixed with small changes to the shared preflight and role artifact. Additional tests close isolation/epoch/FK-lock coverage gaps. No SQL transition algorithm changed. Both Codex follow-up reviews found no remaining implementation findings; fresh Claude reinspection is pending.
+Claude identified a missing column-level write privilege check and an implicit dependency on PUBLIC language usage. Both were reproduced and fixed with small changes to the shared preflight and role artifact. Additional tests close isolation/epoch/FK-lock coverage gaps. No SQL transition algorithm changed. Both Codex follow-up reviews found no remaining implementation findings; fresh Claude reinspection approved snapshot `7644d20`. See the complete responses and limitations in [the review log](review-log.md).
 
 | Failure | Required behavior |
 |---|---|
@@ -138,7 +138,9 @@ Expect acquired then renewal logs. Run the same command in another similarly con
 
 - Complete and tested: Slice 3 implementation and full 126-test regression on disposable PostgreSQL; typecheck, lint and build pass.
 - Independent Codex Standards review: zero findings. Spec review: no implementation defects; final evidence/inspection closeout required. Both were static reviews, not test execution.
-- Pending: fresh Claude final inspection and report closeout. Do not treat the slice as approved until that gate is recorded.
+- Complete: Claude approved inspected snapshot `7644d20` after repair, with full response/coverage/limits in the review log. Only README/report/log closeout text changed afterward; product/tests/evidence are unchanged. No unresolved material finding remains.
+- Not exercised: manual Compose walkthrough, POSIX signal delivery, production failover or comparative performance. Windows automated shutdown raises the Node signal event over IPC.
+- Verification covers the committed candidate; main's pre-existing package manifest/lockfile edits are outside this verification.
 - Deferred: handlers, retries, watchdog, telemetry dashboards, retention and comparative benchmarks.
 
 ## K. Next slice proposal

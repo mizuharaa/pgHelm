@@ -2,7 +2,7 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 3 shard ownership and fenced acceptance under verification. The lease-only worker coordinates ownership; it does not run job handlers. Execution retries, watchdogs and benchmarks are not implemented yet.**
+**Status: Slice 3 shard ownership and fenced acceptance verified: 126 automated tests pass; independent Claude inspection approved. The lease-only worker coordinates ownership; it does not run job handlers. Execution retries, watchdogs and benchmarks are not implemented yet.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 

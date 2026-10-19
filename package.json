@@ -19,6 +19,12 @@
     "smoke": "pnpm build && node --env-file-if-exists=.env dist/cli.js smoke"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/exporter-trace-otlp-http": "0.223.0",
+    "@opentelemetry/resources": "2.12.0",
+    "@opentelemetry/sdk-trace-base": "2.12.0",
+    "@opentelemetry/sdk-trace-node": "2.12.0",
+    "@prometheus-io/client": "0.16.1",
     "pg": "8.23.1",
     "pino": "10.4.0",
     "zod": "4.6.7"

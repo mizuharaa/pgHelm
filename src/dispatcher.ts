@@ -5,6 +5,8 @@ import { pino, type Logger } from 'pino';
 import { dispatchConfigSchema, type DispatchConfig } from './config.js';
 import { boundTransactionTime, transaction } from './db.js';
 import { validateEnvelope } from './envelope.js';
+import type { Telemetry } from './telemetry.js';
+import type { Span } from '@opentelemetry/api';
 
 type Message = { msg_id: string; batch_id: string; type: string | null; payload: string | null; created_at: string | null };
 type Disposition = 'accepted' | 'duplicate' | 'quarantined' | 'replayed';
@@ -148,12 +150,14 @@ async function stageMessage(client: PoolClient, config: DispatchConfig, binding:
   return disposition;
 }
 
-export async function dispatchOnce(pool: Pool, input: DispatchConfig) {
+export async function dispatchOnce(pool: Pool, input: DispatchConfig, telemetry?: Telemetry) {
   const config = dispatchConfigSchema.parse(input);
+  const started = performance.now();
+  const spans: Span[] = [];
   let stage = 'connect';
   let window: string | null = null;
   try {
-    return await transaction(pool, async client => {
+    const result = await transaction(pool, async client => {
       await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       await client.query("SET LOCAL DateStyle = 'ISO'; SET LOCAL TimeZone = 'UTC'");
       await boundTransactionTime(client);
@@ -180,7 +184,17 @@ export async function dispatchOnce(pool: Pool, input: DispatchConfig) {
       if (new Set(messages.map(message => message.msg_id)).size !== messages.length
         || messages.some(message => message.batch_id !== batch.batch_id)) throw new Error('Invalid received batch identity');
       messages.sort((a, b) => BigInt(a.msg_id) < BigInt(b.msg_id) ? -1 : BigInt(a.msg_id) > BigInt(b.msg_id) ? 1 : 0);
-      for (const message of messages) counts[await stageMessage(client, config, binding, message)]++;
+      for (const message of messages) {
+        if (telemetry) {
+          const job = validateEnvelope(message.payload).value;
+          const span = telemetry.startSpan('dispatcher.receive_stage_ack', {
+            'source.event_id': message.msg_id, 'source.generation': config.generation,
+            ...(job ? { 'job.id': job.jobId } : {}),
+          }, typeof job?.traceparent === 'string' ? job.traceparent : undefined);
+          spans.push(span);
+        }
+        counts[await stageMessage(client, config, binding, message)]++;
+      }
       counts.received = messages.length;
       if (messages.length === 0) return { status: 'idle', ...counts };
       const coverage = await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM pghelm.ingress_event
@@ -192,17 +206,31 @@ export async function dispatchOnce(pool: Pool, input: DispatchConfig) {
       stage = 'commit';
       return { status: 'committed', ...counts };
     });
-  } catch (error) { throw new DispatchFailure(stage, window, error); }
+    if (result.status === 'committed') {
+      telemetry?.event('dispatch_committed');
+      telemetry?.event('jobs_dispatched', result.accepted);
+      telemetry?.event('quarantined', result.quarantined);
+    }
+    for (const span of spans) span.setStatus({ code: 1 });
+    return result;
+  } catch (error) {
+    telemetry?.event('dispatch_failed');
+    for (const span of spans) span.setStatus({ code: 2, message: 'transaction_outcome_unconfirmed' });
+    throw new DispatchFailure(stage, window, error);
+  } finally {
+    for (const span of spans) span.end();
+    telemetry?.duration('dispatch_transaction', (performance.now() - started) / 1000);
+  }
 }
 
-export async function runDispatcher(pool: Pool, config: DispatchConfig, signal: AbortSignal, logger: Logger = pino()): Promise<void> {
+export async function runDispatcher(pool: Pool, config: DispatchConfig, signal: AbortSignal, logger: Logger = pino(), telemetry?: Telemetry): Promise<void> {
   let previousWindow: string | null = null;
   let windowFailures = 0;
   let unavailable = 0;
   while (!signal.aborted) {
     let pause = config.pollMs;
     try {
-      const result = await dispatchOnce(pool, config);
+      const result = await dispatchOnce(pool, config, telemetry);
       if (result.status !== 'busy') { previousWindow = null; windowFailures = 0; unavailable = 0; }
       if (result.status === 'committed') logger.info({ generation: config.generation, ...result }, 'Batch handoff committed');
     } catch (error) {
@@ -222,15 +250,17 @@ export async function runDispatcher(pool: Pool, config: DispatchConfig, signal: 
   }
 }
 
-export async function publishDemo(pool: Pool, config: DispatchConfig, count: number) {
+export async function publishDemo(pool: Pool, config: DispatchConfig, count: number, telemetry?: Telemetry) {
   if (!Number.isInteger(count) || count < 1 || count > Math.min(100, config.maxBatchEvents)) throw new Error('Demo count must be within the configured bounded range');
-  return transaction(pool, async client => {
+  const span = telemetry?.startSpan('producer.enqueue');
+  try { return await transaction(pool, async client => {
     await requireSource(client, config);
     const published: { jobId: string; sourceId: string }[] = [];
     for (let index = 0; index < count; index++) {
       const jobId = randomUUID();
       const raw = JSON.stringify({ jobId, jobType: 'demo.text', schemaVersion: 1,
-        idempotencyScope: 'demo', idempotencyKey: jobId, createdAt: new Date().toISOString(), payload: { text: `Demo job ${index + 1}` } });
+        idempotencyScope: 'demo', idempotencyKey: jobId, createdAt: new Date().toISOString(),
+        ...(span && telemetry ? { traceparent: telemetry.traceparent(span) } : {}), payload: { text: `Demo job ${index + 1}` } });
       if (validateEnvelope(raw).reason) throw new Error('Demo envelope invalid');
       await client.query('SELECT $1::jsonb', [raw]);
       const result = await client.query<{ id: string }>("SELECT pgque.send($1,'pghelm.job',$2::text) AS id", [config.queue, raw]);
@@ -238,5 +268,7 @@ export async function publishDemo(pool: Pool, config: DispatchConfig, count: num
     }
     await requireSource(client, config);
     return published;
-  });
+  }); } catch (error) {
+    span?.setStatus({ code: 2, message: 'transaction_outcome_unconfirmed' }); throw error;
+  } finally { span?.end(); }
 }

@@ -1,18 +1,52 @@
 import { pino } from 'pino';
-import { readConfig, readDispatchConfig, readWorkerConfig, readWatchdogConfig } from './config.js';
+import { readConfig, readDispatchConfig, readWorkerConfig, readWorkerGroup, readWatchdogConfig, validateLocalDatabaseUrl } from './config.js';
 import { createPool, transaction } from './db.js';
 import { migrate } from './migrate.js';
 import { requireConsumer, runTicker, schedulerCall } from './ticker.js';
 import { requireSmokeQueue, smoke } from './smoke.js';
 import { DispatchFailure, dispatchOnce, provisionSource, publishDemo, requireSource, runDispatcher } from './dispatcher.js';
 import { runLeaseWorker } from './worker.js';
-import { runExecutionWorker } from './execution.js';
+import { runExecutionGroup } from './execution.js';
 import { demoHandlers } from './handlers.js';
 import { runWatchdog } from './watchdog.js';
+import { createTelemetry, type TelemetryRole } from './telemetry.js';
+import { runMonitor } from './monitor.js';
+import type { Pool } from 'pg';
 
 const logger = pino();
+async function processTelemetry(role: TelemetryRole, pool: Pool, serve = true) {
+  if (serve && !process.env.METRICS_PORT && !process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) return undefined;
+  const telemetry = createTelemetry(role, {
+    ...(process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT ? { traceEndpoint: process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT } : {}),
+    sampleRatio: Number(process.env.OTEL_TRACES_SAMPLE_RATIO ?? 0.1),
+  });
+  try {
+    if (serve && process.env.METRICS_PORT) {
+      telemetry.pool(pool);
+      await telemetry.serve(Number(process.env.METRICS_PORT), () => { telemetry.pool(pool); return ''; });
+    }
+    return telemetry;
+  } catch (error) { await telemetry.close(); throw error; }
+}
 async function main() {
   const command = process.argv[2];
+  if (command === 'monitor') {
+    if (!process.env.MONITOR_DATABASE_URL || !process.env.METRICS_PORT) throw new Error('INVALID_MONITOR_CONFIG');
+    const pool = createPool(validateLocalDatabaseUrl(process.env.MONITOR_DATABASE_URL), { max: 1 });
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.once('SIGINT', stop); process.once('SIGTERM', stop);
+    let telemetry: Awaited<ReturnType<typeof processTelemetry>>;
+    try {
+      telemetry = await processTelemetry('monitor', pool, false);
+      await runMonitor(pool, telemetry!, controller.signal, Number(process.env.METRICS_PORT),
+        Number(process.env.MONITOR_POLL_MS ?? 10_000), logger);
+    } finally {
+      process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);
+      await telemetry?.close(); await pool.end();
+    }
+    return;
+  }
   if (command === 'watchdog') {
     const config = readWatchdogConfig();
     const pool = createPool(config.databaseUrl, { max: config.poolMax });
@@ -20,32 +54,39 @@ async function main() {
     const stop = () => controller.abort();
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
-    try { await runWatchdog(pool, config, controller.signal, logger); }
+    let telemetry: Awaited<ReturnType<typeof processTelemetry>>;
+    try {
+      telemetry = await processTelemetry('watchdog', pool);
+      await runWatchdog(pool, config, controller.signal, logger, telemetry);
+    }
     finally {
       process.removeListener('SIGINT', stop);
       process.removeListener('SIGTERM', stop);
-      await pool.end();
+      await telemetry?.close(); await pool.end();
     }
     return;
   }
   if (command === 'lease-worker' || command === 'worker') {
-    const config = readWorkerConfig(process.argv[3]);
+    const group = command === 'worker' ? readWorkerGroup(process.argv[3]) : undefined;
+    const config = group?.workers[0] ?? readWorkerConfig(process.argv[3]);
     const pool = createPool(config.databaseUrl, { max: config.poolMax });
     const controller = new AbortController();
     const stop = () => controller.abort();
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
+    let telemetry: Awaited<ReturnType<typeof processTelemetry>>;
     try {
+      telemetry = await processTelemetry('worker', pool);
       if (command === 'lease-worker') await runLeaseWorker(pool, config, controller.signal, logger);
-      else await runExecutionWorker(pool, { ...config,
+      else await runExecutionGroup(pool, group!.workers.map(worker => ({ ...worker,
         pollMs: Number(process.env.WORKER_POLL_MS ?? 100),
         handlerTimeoutMs: Number(process.env.HANDLER_TIMEOUT_MS ?? 30_000),
-      }, demoHandlers, controller.signal, logger);
+      })), group!.concurrency, demoHandlers, controller.signal, logger, telemetry);
     }
     finally {
       process.removeListener('SIGINT', stop);
       process.removeListener('SIGTERM', stop);
-      await pool.end();
+      await telemetry?.close(); await pool.end();
     }
     return;
   }
@@ -58,7 +99,11 @@ async function main() {
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  let telemetry: Awaited<ReturnType<typeof processTelemetry>>;
   try {
+    if (command === 'dispatch' || command === 'dispatch-once') telemetry = await processTelemetry('dispatcher', pool);
+    else if (command === 'publish-demo') telemetry = await processTelemetry('producer', pool);
+    else if (command === 'ticker') telemetry = await processTelemetry('ticker', pool);
     if (command === 'migrate') {
       await migrate(pool);
       // Subscribe only for a new queue; an existing queue with a missing cursor must fail closed.
@@ -83,9 +128,9 @@ async function main() {
       logger.info({ generation: dispatch.generation, queue: dispatch.queue }, 'Dispatch source provisioned');
     } else if (command?.startsWith('dispatch') || command === 'publish-demo') {
       const dispatch = readDispatchConfig();
-      if (command === 'dispatch-once') logger.info(await dispatchOnce(pool, dispatch), 'Dispatch transaction finished');
-      else if (command === 'dispatch') await runDispatcher(pool, dispatch, controller.signal, logger);
-      else if (command === 'publish-demo') logger.info({ published: await publishDemo(pool, dispatch, Number(process.argv[3] ?? 3)) }, 'Demo producer committed');
+      if (command === 'dispatch-once') logger.info(await dispatchOnce(pool, dispatch, telemetry), 'Dispatch transaction finished');
+      else if (command === 'dispatch') await runDispatcher(pool, dispatch, controller.signal, logger, telemetry);
+      else if (command === 'publish-demo') logger.info({ published: await publishDemo(pool, dispatch, Number(process.argv[3] ?? 3), telemetry) }, 'Demo producer committed');
       else {
         await transaction(pool, client => requireSource(client, dispatch));
         const forced = await schedulerCall(pool, 'SELECT pgque.force_tick($1)', [dispatch.queue]);
@@ -99,20 +144,23 @@ async function main() {
       if (process.env.SOURCE_GENERATION) await transaction(pool, client => requireSource(client, readDispatchConfig()));
       else await requireConsumer(pool, config.queue, config.consumer);
       logger.info('Ticker started');
-      await runTicker(pool, controller.signal);
+      await runTicker(pool, controller.signal, telemetry);
       logger.info('Ticker drained');
     }
   } finally {
     controller.abort();
     process.removeListener('SIGINT', stop);
     process.removeListener('SIGTERM', stop);
-    await pool.end();
+    await telemetry?.close(); await pool.end();
   }
 }
 main().catch((error: unknown) => {
   // Database messages/details can contain raw input; only safe structured diagnostics leave this boundary.
   const safeMessages = new Set([
     'Unknown command', 'ENGINE_CONFIG_MISMATCH', 'SOURCE_BINDING_MISMATCH',
+    'INVALID_WORKER_SHARDS', 'INVALID_MONITOR_CONFIG', 'MONITOR_POOL_BOUND',
+    'MONITOR_PRIVILEGES_TOO_BROAD', 'MONITOR_PRIVILEGES_MISSING',
+    'TELEMETRY_LISTEN_FAILED', 'TELEMETRY_PORT', 'TELEMETRY_ENDPOINT', 'TELEMETRY_SAMPLE_RATIO',
     'WORKER_PRIVILEGES_TOO_BROAD', 'WORKER_PRIVILEGES_MISSING', 'SHARD_NOT_FOUND', 'LEASE_NOT_CURRENT', 'ATTEMPT_ACTIVE',
     'WATCHDOG_PRIVILEGES_TOO_BROAD', 'WATCHDOG_PRIVILEGES_MISSING',
     'Invalid watchdog configuration: separate WATCHDOG_DATABASE_URL and bounded settings required',

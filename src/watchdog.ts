@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { watchdogConfigSchema, type WatchdogConfig } from './config.js';
 import { boundTransactionTime, transaction } from './db.js';
 import { requireWorkerPrivileges } from './leases.js';
+import type { Telemetry } from './telemetry.js';
 
 export type Expiry = { status: 'current' | 'unowned' | 'busy' | 'missing'; shardId: number }
   | { status: 'expired'; shardId: number; epoch: string; previousOwner: string;
@@ -128,7 +129,7 @@ async function requireWatchdogPrivileges(pool: Pool): Promise<void> {
 }
 
 export async function runWatchdog(pool: Pool, input: WatchdogConfig, signal: AbortSignal,
-  logger: Logger = pino()): Promise<void> {
+  logger: Logger = pino(), telemetry?: Telemetry): Promise<void> {
   const config = watchdogConfigSchema.parse(input);
   let ready = false;
   let cursor = -1;
@@ -140,9 +141,16 @@ export async function runWatchdog(pool: Pool, input: WatchdogConfig, signal: Abo
         logger.info({ pageSize: config.pageSize, pollMs: config.pollMs, poolMax: config.poolMax }, 'Watchdog started');
       }
       if (signal.aborted) break;
-      const page = await watchdogPass(pool, config, cursor, signal);
+      const span = telemetry?.startSpan('watchdog.recover', { 'recovery.cursor': cursor });
+      let page: WatchdogPage;
+      try { page = await watchdogPass(pool, config, cursor, signal); }
+      catch (error) { span?.setStatus({ code: 2, message: 'recovery_outcome_unconfirmed' }); throw error; }
+      finally { span?.end(); }
       cursor = page.nextCursor;
+      telemetry?.event('watchdog_recovered', page.recovered);
+      telemetry?.event('watchdog_abandoned', page.abandoned);
       if (page.observationStatus === 'unavailable') {
+        telemetry?.event('watchdog_observation_failed');
         logger.warn({ sqlstate: page.observationSqlstate, nextCursor: cursor }, 'Watchdog observation unavailable');
       }
       logger.info(page, 'Watchdog page observed');

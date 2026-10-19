@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { workerConfigSchema, type WorkerConfig } from './config.js';
 import { validateEnvelope } from './envelope.js';
 import type { HandlerRegistry } from './handlers.js';
+import type { Telemetry } from './telemetry.js';
 import { acquireLease, renewLease, releaseLease, startAttempt, completeAttempt, failAttempt,
   inspectAttempt, requireWorkerPrivileges, type Lease, type Start } from './leases.js';
 
@@ -19,7 +20,7 @@ async function pause(milliseconds: number, signal: AbortSignal) {
 }
 
 export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, handlers: HandlerRegistry,
-  signal: AbortSignal, logger: Logger = pino()): Promise<void> {
+  signal: AbortSignal, logger: Logger = pino(), telemetry?: Telemetry): Promise<void> {
   const config = { ...workerConfigSchema.parse(input), ...settings.parse(input) };
   await requireWorkerPrivileges(pool);
   const privileges = await pool.query<{ allowed: boolean }>(`SELECT bool_and(has_function_privilege(current_user, signature, 'EXECUTE')) allowed
@@ -33,7 +34,11 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
   let lease: Lease | undefined;
   while (!signal.aborted && !lease) {
     const acquired = await acquireLease(pool, config.shardId, owner, config.ttlMs);
-    if (acquired.status !== 'unavailable') lease = acquired;
+    if (acquired.status !== 'unavailable') {
+      lease = acquired;
+      telemetry?.event('lease_acquired');
+      if (acquired.status === 'taken_over') telemetry?.event('lease_takeover');
+    }
     else await pause(config.pollMs, signal);
   }
   if (!lease) return;
@@ -54,6 +59,7 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
       while (finalization) await finalization;
       if (!heartbeatStop.signal.aborted) {
         renewal = renewLease(pool, owned, config.ttlMs).then(() => undefined).catch((error: unknown) => {
+          telemetry?.event('renewal_failed');
           heartbeatError = error; leaseLost.abort();
         });
         await renewal;
@@ -75,6 +81,7 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
         start = await startAttempt(pool, owned, attemptId);
       }
       if (start.status === 'idle' || start.status === 'waiting' || start.status === 'terminalized') {
+        if (start.status === 'terminalized') telemetry?.event('terminal_failed');
         if (start.status === 'terminalized') logger.error({ shardId: owned.shardId, owner, epoch: owned.epoch,
           jobId: start.jobId, attemptId: start.attemptId, reason: start.errorCode }, 'Job terminally failed');
         await pause(config.pollMs, stopping);
@@ -87,6 +94,13 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
       const parsed = validateEnvelope(JSON.stringify(start.envelope));
       if (!parsed.value || parsed.value.jobId.toLowerCase() !== start.jobId) throw new Error('EXECUTION_ENVELOPE_INVALID');
       const envelope = parsed.value;
+      telemetry?.event('attempt_started');
+      const attemptSpan = telemetry?.startSpan('worker.attempt', { 'job.id': start.jobId, 'attempt.id': attemptId,
+        'attempt.number': start.attemptNo, 'shard.id': owned.shardId, 'lease.epoch': owned.epoch },
+      typeof envelope.traceparent === 'string' ? envelope.traceparent : undefined);
+      const parent = attemptSpan && telemetry?.traceparent(attemptSpan);
+      logger.info({ jobId: start.jobId, attemptId, traceId: attemptSpan?.spanContext().traceId }, 'Attempt trace');
+      try {
       const handler = handlers[envelope.jobType];
       let failure: 'HANDLER_ERROR' | 'HANDLER_TIMEOUT' | undefined;
       let handlerSucceeded = false;
@@ -109,9 +123,23 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
         });
         const invocation = Promise.resolve().then(async () => {
           handlerSignal.throwIfAborted();
-          await handler(envelope.payload, { signal: handlerSignal, jobId: start.jobId, attemptId,
+          const began = performance.now();
+          const handlerSpan = telemetry?.startSpan('worker.handler', { 'job.id': start.jobId, 'attempt.id': attemptId }, parent);
+          // Shared telemetry owns the process-wide count; it includes handlers still draining after cancellation.
+          const activeHandlers = activeByTelemetry.get(telemetry) ?? 0;
+          activeByTelemetry.set(telemetry, activeHandlers + 1);
+          telemetry?.gauge('active_jobs', activeHandlers + 1);
+          try { await handler(envelope.payload, { signal: handlerSignal, jobId: start.jobId, attemptId,
             attemptNo: start.attemptNo, idempotencyScope: envelope.idempotencyScope,
-            idempotencyKey: envelope.idempotencyKey });
+            idempotencyKey: envelope.idempotencyKey }); }
+          catch (error) { handlerSpan?.setStatus({ code: 2, message: 'handler_failed_or_cancelled' }); throw error; }
+          finally {
+            const remaining = (activeByTelemetry.get(telemetry) ?? 1) - 1;
+            if (remaining === 0) activeByTelemetry.delete(telemetry); else activeByTelemetry.set(telemetry, remaining);
+            telemetry?.gauge('active_jobs', remaining);
+            telemetry?.duration('handler', (performance.now() - began) / 1000);
+            handlerSpan?.end();
+          }
         }).then(() => 'success' as const, () => 'failed' as const);
         try {
           let result = await Promise.race([invocation, interrupted]);
@@ -138,6 +166,7 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
       let finalized!: () => void;
       finalization = new Promise<void>(resolve => { finalized = resolve; });
       let terminalFailure = false;
+      const completionSpan = telemetry?.startSpan('worker.complete', { 'job.id': start.jobId, 'attempt.id': attemptId }, parent);
       try {
         await renewal;
         if (leaseLost.signal.aborted || (signal.aborted && !handlerSucceeded)) break;
@@ -145,6 +174,7 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
           if (failure) terminalFailure = (await failAttempt(pool, owned, attemptId, failure)).terminal;
           else await completeAttempt(pool, owned, attemptId);
         } catch (error) {
+          if (error instanceof Error && error.message === 'LEASE_NOT_CURRENT') telemetry?.event('stale_completion_rejected');
           // A DB error is never a handler failure. Inspect the exact durable resolution once.
           const observed = await inspectAttempt(pool, attemptId).catch(() => { throw error; });
           const matches = observed?.owner === owner && observed?.epoch === owned.epoch
@@ -153,10 +183,14 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
             : observed.outcome !== 'success' || observed.terminal_kind !== 'success')) throw error;
           terminalFailure = observed.terminal_kind === 'failure';
         }
-      } finally { finalization = undefined; finalized(); }
+      } catch (error) {
+        completionSpan?.setStatus({ code: 2, message: 'completion_unconfirmed' }); throw error;
+      } finally { completionSpan?.end(); finalization = undefined; finalized(); }
+      telemetry?.event(failure ? terminalFailure ? 'terminal_failed' : 'retry_scheduled' : 'completed');
       active = undefined;
       logger.info({ shardId: owned.shardId, owner, epoch: owned.epoch, jobId: start.jobId, attemptId,
         reason: failure ?? 'success', terminalFailure }, 'Attempt resolved');
+      } finally { attemptSpan?.end(); }
     }
     cleanExit = true;
   } finally {
@@ -167,4 +201,26 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
     if (cleanExit && !active && !leaseLost.signal.aborted) await releaseLease(pool, owned);
   }
   if (leaseLost.signal.aborted) throw heartbeatError;
+}
+
+const activeByTelemetry = new Map<Telemetry | undefined, number>();
+
+export async function runExecutionGroup(pool: Pool, inputs: ExecutionConfig[], concurrency: number,
+  handlers: HandlerRegistry, signal: AbortSignal, logger: Logger = pino(), telemetry?: Telemetry): Promise<void> {
+  z.number().int().min(1).max(64).parse(concurrency);
+  if (!inputs.length || inputs.length > concurrency || new Set(inputs.map(input => input.shardId)).size !== inputs.length) {
+    throw new Error('INVALID_WORKER_SHARDS');
+  }
+  // Validate the entire group before any worker can acquire a lease.
+  for (const input of inputs) { workerConfigSchema.parse(input); settings.parse(input); }
+  telemetry?.gauge('concurrency_limit', concurrency);
+  telemetry?.gauge('active_jobs', 0);
+  const stop = new AbortController();
+  const groupSignal = AbortSignal.any([signal, stop.signal]);
+  let firstError: unknown;
+  const results = await Promise.allSettled(inputs.map(async input => {
+    try { await runExecutionWorker(pool, input, handlers, groupSignal, logger, telemetry); }
+    catch (error) { firstError ??= error; stop.abort(); throw error; }
+  }));
+  if (results.some(result => result.status === 'rejected')) throw firstError;
 }

@@ -69,6 +69,17 @@ export function readWorkerConfig(shardId: string | undefined, env: NodeJS.Proces
   return parsed.data;
 }
 
+export function readWorkerGroup(shards: string | undefined, env: NodeJS.ProcessEnv = process.env) {
+  const concurrency = z.coerce.number().int().min(1).max(64).parse(env.WORKER_CONCURRENCY ?? 1);
+  const selected = shards?.split(',') ?? [];
+  if (!selected.length || selected.length > concurrency || selected.some(id => !/^\d+$/.test(id))) {
+    throw new Error('INVALID_WORKER_SHARDS');
+  }
+  const workers = selected.map(id => readWorkerConfig(id, env));
+  if (new Set(workers.map(worker => worker.shardId)).size !== workers.length) throw new Error('INVALID_WORKER_SHARDS');
+  return { concurrency, workers };
+}
+
 export const watchdogConfigSchema = z.object({
   databaseUrl: z.string().min(1), poolMax: z.number().int().min(1).max(16),
   pageSize: z.number().int().min(1).max(256), pollMs: z.number().int().min(10).max(60_000),

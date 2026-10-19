@@ -3,6 +3,7 @@ import { performance } from 'node:perf_hooks';
 import type { Pool } from 'pg';
 import { pino } from 'pino';
 import { transaction } from './db.js';
+import type { Telemetry } from './telemetry.js';
 
 const logger = pino();
 
@@ -20,7 +21,7 @@ export async function requireConsumer(pool: Pool, queue: string, consumer: strin
   if (result.rowCount !== 1) throw new Error('Expected consumer missing; explicitly provision before enabling producers');
 }
 
-export async function runTicker(pool: Pool, signal: AbortSignal): Promise<void> {
+export async function runTicker(pool: Pool, signal: AbortSignal, telemetry?: Telemetry): Promise<void> {
   const settings = await pool.query("SELECT current_setting('autovacuum') AS autovacuum");
   if (settings.rows[0]?.autovacuum !== 'on') throw new Error('Ticker requires autovacuum=on');
   const tasks = [
@@ -34,7 +35,13 @@ export async function runTicker(pool: Pool, signal: AbortSignal): Promise<void> 
       if (signal.aborted) return;
       if (performance.now() < task.next) continue;
       // One committed transaction per operation; step2 must see committed step1.
-      await schedulerCall(pool, task.sql);
+      const span = telemetry?.startSpan('ticker.tick', { 'ticker.task': task.name });
+      try {
+        if (await schedulerCall(pool, task.sql)) telemetry?.event('tick_succeeded');
+      } catch (error) {
+        telemetry?.event('tick_failed');
+        span?.setStatus({ code: 2, message: 'scheduler_failed' }); throw error;
+      } finally { span?.end(); }
       task.next = performance.now() + task.interval;
       if (task.name === 'maintenance') {
         const overdue = await pool.query(`SELECT queue_name FROM pgque.get_queue_info()

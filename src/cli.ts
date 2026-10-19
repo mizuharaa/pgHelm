@@ -97,7 +97,7 @@ main().catch((error: unknown) => {
   // Database messages/details can contain raw input; only safe structured diagnostics leave this boundary.
   const safeMessages = new Set([
     'Unknown command', 'ENGINE_CONFIG_MISMATCH', 'SOURCE_BINDING_MISMATCH',
-    'WORKER_PRIVILEGES_TOO_BROAD', 'SHARD_NOT_FOUND', 'LEASE_NOT_CURRENT', 'ATTEMPT_ACTIVE',
+    'WORKER_PRIVILEGES_TOO_BROAD', 'WORKER_PRIVILEGES_MISSING', 'SHARD_NOT_FOUND', 'LEASE_NOT_CURRENT', 'ATTEMPT_ACTIVE',
     'ATTEMPT_MISMATCH', 'HEAD_MISMATCH',
     'HANDLER_DID_NOT_STOP', 'EXECUTION_ENVELOPE_INVALID',
     'Invalid worker configuration: separate WORKER_DATABASE_URL and bounded lease settings required',

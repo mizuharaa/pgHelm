@@ -1660,3 +1660,63 @@ The remaining dispositions fit the existing plan:
 Static review only of a3f42be..3d5eb1e and connected control flow. No edits or test execution. Host repair-suite results and fresh Claude inspection remain necessary before closeout.
 
 Host: Standards zero findings, Spec zero residual findings. Neither is independent runtime proof. Workflow setup note: docs/agents/issue-tracker.md is absent; /setup-matt-pocock-skills can generate that optional workflow file. Reviews use the explicit local slice plan and originating master prompt as the spec.
+
+## Slice 4 Claude final inspection ? round 2
+
+Snapshot bd21152, baseline824e261; result: C:\Users\Khang\tmp\pghelm-slice4-inspect-2\claudex-kp5c6gb0\result.json. Requested model/effort: CLI defaults. Observed claude-opus-5-5. Completed in 222.09s. Verdict REVISE. Static inspection only.
+
+Complete response:
+
+```json
+{
+  "verdict": "REVISE",
+  "summary": "I re-read the whole candidate statically, with the most attention on the S4-01 repair. The SQL is still sound. fail_attempt, the replaced start_attempt, complete_attempt and acquire_lease all lock the shard FOR NO KEY UPDATE and check database time, owner, epoch and attempt identity. They enforce the three-start cap, including abandoned starts. Retries wait 1s then 2s. Each failure path either schedules a retry or atomically writes a terminal and advances progress. Historical outcomes are never rewritten, and the terminal-to-outcome FK and constraint replacements line up with 0003. The S4-03 change keeps the original error when inspection also fails, and the new logs carry correlation ids. The S4-01 repair does keep a handler result that settles successfully during the drain, and lease loss, timeout, rejection and unsettled cases all still stop before acceptance. One medium problem remains: the runtime treats any handler that resolves after shutdown cancellation as success, and the handler contract never says a cancelled handler must reject. A handler that sees the abort and simply returns, a common AbortSignal pattern, gets a durable success terminal and its job is never retried. The new 'shutdown-drain success' test encodes this: its handler waits for the abort, does no work, and the test asserts success. The timeout path treats the same post-abort resolution as HANDLER_TIMEOUT, so the two paths disagree. Two low issues remain. A shutdown that lands during a busy shard's start transaction leaves an authorized attempt whose handler never ran, holding the lease until it expires and using up one retry. The startup check also does not confirm the new fail_attempt grant.",
+  "findings": [
+    {
+      "id": "S4R2-01",
+      "severity": "medium",
+      "path": "src/execution.ts",
+      "evidence": "Lines 109-121 and 131: after shutdown (`signal` aborted) the code waits for the handler; if it then resolves, `handlerSucceeded = result === 'success' && !timeout.signal.aborted` is true and completeAttempt writes a success outcome and terminal and advances progress. The code cannot tell a handler that finished its work from one that saw `context.signal.aborted` and returned early (e.g. `for (const item of items) { if (signal.aborted) return; await process(item); }`). The handler contract does not cover this: HandlerContext/HandlerRegistry in src/handlers.ts say nothing about what resolving means, and README only says 'A canceled/rejected ... handler leaves its durable intent'. The new test tests/integration/execution.test.ts 'shutdown-drain: preserves a handler success settled after cancellation' shows the problem directly. Its handler waits for the abort, waits 25ms, does no work and resolves, and the test asserts `kind: 'success'` plus a replacement that never reruns the job. Failure scenario: a library consumer whose handler returns on abort loses one job per graceful restart, recorded as success with no retry. This contradicts the plan's exit criterion 'Graceful shutdown ... do not ... falsely accept success'. The timeout path behaves differently: a handler that resolves after the timeout abort is recorded as HANDLER_TIMEOUT (line 119/121), not success.",
+      "fix": "Make the contract explicit and enforced by tests. In HandlerContext/HandlerRegistry (src/handlers.ts) and the README, state that a handler resolves only when its work is fully complete, and that if it stops early because of `signal` it must reject (for example with `signal.throwIfAborted()`). Change the shutdown-drain success test so its handler completes real work (for example writes the idempotent effect row) after the abort rather than just returning. Add a case showing that a handler which rejects on abort leaves the intent. Alternatively, accept success after a shutdown abort only through an explicit completion value (for example the handler returns a `{ completed: true }` sentinel), so returning early on abort cannot be mistaken for success."
+    },
+    {
+      "id": "S4R2-02",
+      "severity": "low",
+      "path": "src/execution.ts",
+      "evidence": "Lines 57-77: if SIGTERM arrives while `startAttempt` is in flight and that call commits 'started', line 77 (`if (stopping.aborted) break;`) exits with `active` set. The handler was never invoked, yet the finally block skips releaseLease, the CLI exits 0, and the next owner waits the full TTL (15s by default). acquire_lease then records the never-run start as abandoned, using up one of the three starts. On a busy shard running the instant demo handler, the worker spends most of its time in start/complete transactions, so a rolling restart has a high chance of hitting this window. If the head already had two handler failures, the restart turns its third start into a LEASE_EXPIRED terminal even though the third handler run never happened. README's shutdown text covers only canceled, rejected or still-running handlers, not an authorized start whose handler was never invoked.",
+      "fix": "Either document this window explicitly in README/docs/slice-4.md as a known cost of graceful shutdown (a lost start unit plus a TTL delay), or close it. One way to close it: add a fenced SQL transition that lets the same owner/epoch withdraw a started attempt whose handler never ran, without counting it toward the budget. Another: when only `signal` (not lease loss) caused the stop and the start was just authorized, finish that single invocation within the bounded drain instead of leaving the intent."
+    },
+    {
+      "id": "S4R2-03",
+      "severity": "low",
+      "path": "src/leases.ts",
+      "evidence": "requireWorkerPrivileges (lines 78-92) only rejects grants that are too broad. It never confirms that the restricted login can EXECUTE the transitions runExecutionWorker needs. README requires reapplying infra/worker-role.sql after migration 0004 to grant fail_attempt. If an operator forgets, the success path still works and hides the mistake. The first handler failure (for example the demo handler's EMPTY_TEXT for whitespace text, which envelope validation allows) makes failAttempt raise 42501. inspectAttempt finds no outcome, the worker exits and leaves the intent, and each restart reruns the handler. After three lease expiries the job ends as failure/LEASE_EXPIRED instead of HANDLER_ERROR, which both misleads diagnosis and repeats handler effects.",
+      "fix": "In the execution worker's preflight, before acquiring a lease, check `has_function_privilege(current_user, 'pghelm.fail_attempt(integer,uuid,bigint,uuid,text)', 'EXECUTE')` and the same for start_attempt, complete_attempt, renew_lease, release_lease and acquire_lease. If any is missing, fail with a fixed safe code such as WORKER_PRIVILEGES_MISSING, added to the CLI's safeMessages. Add a test with a login that lacks only the fail_attempt grant."
+    }
+  ],
+  "coverage": [
+    "docs/slice-4-plan.md, checked clause by clause against the implementation, with particular attention to items 4, 6 and 7 and the shutdown/false-success exit criterion",
+    "migrations/0004-execution.sql in full, compared with migrations/0003-leases.sql: replaced constraint names, terminal (attempt_id,outcome_kind) FK, CHECKs, fail_attempt replay/fencing/retry/exhaustion arithmetic, start_attempt exhaustion terminalization and waiting logic, complete_attempt success-only replay, acquire_lease abandonment with LEASE_EXPIRED",
+    "src/execution.ts after the repair: lease acquisition, heartbeat/finalizing gate, start reconciliation keeping the original error, interrupt/drain/handlerSucceeded logic, finalization reconciliation, release conditions, lifecycle logs",
+    "src/leases.ts (Start/Failure types, failAttempt, inspectAttempt projection, requireWorkerPrivileges), src/db.ts transaction/timeouts, src/config.ts worker bounds, src/envelope.ts re-validation of the stored jsonb envelope, src/handlers.ts contract, src/worker.ts lease-only worker as another caller, src/cli.ts worker wiring and safe error mapping",
+    "infra/worker-role.sql grant delta and its interaction with the privilege preflight",
+    "tests/integration/execution.test.ts (including the new shutdown-drain and denied-inspection cases), execution-sql.test.ts, execution-cli.test.ts, tests/helpers/execution-child.mjs, leases.test.ts delta",
+    "README.md, AGENTS.md, .env.example, docs/slice-4.md, docs/review-log.md round-1 response and dispositions, docs/evidence/*.json (read for claims only)"
+  ],
+  "limitations": [
+    "Static review only: I ran no tests, SQL, containers or builds. The 165/165 result and the other outcomes in docs/evidence are the host's records, not verified by me.",
+    "I did not read tests/helpers/commit-proxy.js, src/dispatcher.ts, src/migrate.ts or tests/integration/worker.test.ts in full; I considered them only as callers or fixtures.",
+    "I did not assess Node's AbortSignal.any memory behaviour over long runs, where one long-lived source signal feeds a new dependent signal for every attempt.",
+    "I did not re-inspect docs/slice-0.md's ten invariants beyond what the Slice 4 plan and report restate.",
+    "S4R2-01 is partly a contract and spec-reading judgement: the runtime cannot tell completion from a cooperative early return, so the fix is mainly to define and test the handler contract."
+  ]
+}
+```
+
+Host dispositions (repair round 2):
+
+- S4R2-01 accepted as a handler contract/documentation and evidence gap. Promise resolution declares completed work; cancellation before completion must reject. Document at the type and README; make the shutdown-success test commit an actual idempotent effect row, and assert rejection leaves no effect. No completion sentinel or runtime architecture change needed.
+- S4R2-02 accept the documented conservative policy. Shutdown during a committed start can consume an attempt before the handler runs and delays takeover until expiry. Document explicitly; adding an intent-withdrawal state/SQL transition would expand the reviewed protocol.
+- S4R2-03 accepted. Reproduce missing fail_attempt grant at startup; check all six execution transition privileges before lease acquisition, report fixed WORKER_PRIVILEGES_MISSING, and test no ownership/attempt is created. Keep lease-only behavior unchanged.
+
+Both allowed final inspection rounds are used and both returned REVISE. Complete these authorized repairs and their proof, but do not claim final Claude approval or launch a third inspection without an explicit round extension. Candidate remains on build/slice4; do not merge to main while final acceptance is unresolved. Supplemental Codex review does not replace independent Claude inspection.

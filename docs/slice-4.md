@@ -1,6 +1,6 @@
 # Slice 4 — Job execution and bounded retries
 
-Repaired candidate after Claude round 1; final host verification passed, fresh independent inspection pending. No performance claim follows from correctness-test duration.
+Slice 4 implementation and repair candidate. Two Claude inspection rounds returned REVISE; their findings are addressed below, but the final repair has not received fresh Claude inspection because the configured two-round limit is exhausted. Do not treat this as a completed review gate. No performance claim follows from correctness-test duration.
 
 ## A. What we built
 
@@ -11,6 +11,8 @@ The `worker SHARD_ID` CLI now executes a typed deterministic `demo.text` handler
 Reuse the immutable inbox/history and single mutable coordination row per shard. Each process owns one explicit shard, so parallel processes scale across shards without another service, dependency or scheduler. Fixed retry policy keeps SQL readable: three durable starts including crashes, with head-of-line blocking inside a shard. Crash recovery waits for lease expiry; handler failures additionally use database retry timestamps. No PgQue retry runs after dispatch.
 
 Three starts is a conservative bound, not proof the handler ran three times: a process can die after committing its start but before invoking the handler. A terminal `LEASE_EXPIRED` outcome means the attempt budget was exhausted with uncertain handler results. It does not establish absence of an external effect. This policy is intentionally fixed in v1; changing it requires a reviewed migration.
+
+The same conservative window exists when graceful shutdown arrives during a start transaction: a committed start counts against the budget, the handler is not invoked, and takeover waits for expiry. No intent-withdrawal transition is implemented. A handler's resolved promise is its declaration that work is fully complete; incomplete cancellation must reject (for example `context.signal.throwIfAborted()`). Returning early on cancellation would declare success and violates that contract. The engine cannot verify arbitrary application logic. The shutdown-success test commits an actual idempotent fixture effect; the rejection case proves no effect/terminal.
 
 ## C. Architecture changes
 
@@ -38,7 +40,7 @@ Migration `0004-execution.sql` preserves earlier migration bytes and upgrades ex
 | `pghelm.attempt_outcome` | Add `failure` kind, bounded `reason_code` and optional `next_attempt_at`. Append one outcome for an attempt; abandoned historical outcomes stay unchanged. | Existing attempt identity uniqueness/FKs remain; CHECK distinguishes success, handler failure and abandonment. Reads reconcile exact tokens. Extra immutable rows and existing indexes consume storage/WAL; append-oriented does not mean free. |
 | `pghelm.terminal` | Add failure terminals, `outcome_kind` and bounded `reason_code`. Keep unique job completion identity. | Composite FK now links `(attempt_id,outcome_kind)` to the actual immutable outcome, including abandonment after budget exhaustion. CHECK limits terminal kinds/reasons. Terminal insertion and progress advance commit together. History grows until a separately approved safe retention policy exists. |
 
-`fail_attempt` atomically schedules or terminalizes handler failure. Replacements for `start_attempt`, `complete_attempt` and `acquire_lease` support eligibility, exhaustion and typed outcomes. The restricted role gains only EXECUTE on the new failure function. No new direct table-write permission or PgQue permission is granted. Reapply `infra/worker-role.sql` after migration for existing worker logins.
+`fail_attempt` atomically schedules or terminalizes handler failure. Replacements for `start_attempt`, `complete_attempt` and `acquire_lease` support eligibility, exhaustion and typed outcomes. The restricted role gains only EXECUTE on the new failure function. No new direct table-write permission or PgQue permission is granted. Reapply `infra/worker-role.sql` after migration for existing worker logins. Execution startup checks all six required EXECUTE permissions before claiming a shard, failing with `WORKER_PRIVILEGES_MISSING` when provisioning is incomplete.
 
 ## E. File changes
 
@@ -79,7 +81,9 @@ Examined: handler exception/timeout, unknown handler, expired/wrong ownership, c
 
 Reproduced and repaired during development: retry due-state CHECK violation; a failed terminal incorrectly reported as already completed; uppercase valid UUID rejected by textual comparison; and finalization racing a failed lease renewal. The UUID repair normalizes only the identity comparison, preserving payload/idempotency data. The renewal repair drains the in-flight renewal and suppresses new renewals during finalization. Codex Standards found zero violations; Codex Spec identified a missing same-shard two-executor test, now added and passed with separate restricted pools and an observed PostgreSQL acquisition transaction. Independent final Claude review is pending.
 
-Claude round 1 found one medium issue: shutdown discarded successfully settled handler results, spending retry budget and delaying replacement unnecessarily. The runtime lane reproduced it, repaired success-only finalization during the drain, and passed 25 real-PostgreSQL runtime tests. Two additional regressions reproduced and fixed reconciliation errors masking the original transition error. Correlated lifecycle logs were added. Three low findings are dispositioned in the review log: retain the existing bounded failure code plus explicit unknown-handler diagnostic; document fail-closed terminalization response loss; and clarify cancellation limits without forcing process exit. Host full repair-suite proof passed 165/165; Codex Standards and Spec follow-ups found no residual issue. Fresh Claude inspection is pending.
+Claude round 1 found one medium issue: shutdown discarded successfully settled handler results, spending retry budget and delaying replacement unnecessarily. The runtime lane reproduced it, repaired success-only finalization during the drain, and passed 25 real-PostgreSQL runtime tests. Two additional regressions reproduced and fixed reconciliation errors masking the original transition error. Correlated lifecycle logs were added. Three low findings are dispositioned in the review log: retain the existing bounded failure code plus explicit unknown-handler diagnostic; document fail-closed terminalization response loss; and clarify cancellation limits without forcing process exit. Host full repair-suite proof passed 165/165; Codex Standards and Spec follow-ups found no residual issue at that candidate.
+
+Claude round 2 requested an explicit handler completion/cancellation contract and stronger effect evidence, documented start-during-shutdown cost, and missing-function-grant preflight. These repairs add the contract/effect test, conservative-window documentation and six-function permission check. The missing-grant test ran RED before repair; the builder's full runtime26/26 passed afterward. Host final affected-path verification is pending. Two of two inspection rounds and two of two repair rounds are used. Final repaired code has not been freshly inspected by Claude; no Claude approval is claimed.
 
 Limits: arbitrary synchronous CPU code cannot be interrupted by AbortSignal; asynchronous handlers must release their own resources. Timers/sockets can keep a library consumer's process alive after the loop settles, permitting external-effect overlap with a replacement after expiry. The guarantee is no replacement invocation inside that stopped worker; it is not global physical execution exclusion. The bundled CLI has only the deterministic handler. Lease fencing protects accepted database writes, not arbitrary external effects. Test fixture idempotency is not proof that a remote service supports the same contract. No watchdog, load benchmark, retention deletion, long-held-xmin test or production availability test is included. Invariants 1–6 and 8–9 have bounded local test evidence across slices; retention safety has no destructive implementation yet, and invariant 10 prohibits performance conclusions until a reproducible benchmark exists.
 
@@ -107,14 +111,14 @@ Each integration suite creates its own disposable pinned PostgreSQL container. T
 
 ## J. Current project status
 
-- Complete implementation: Slice 4 SQL, CLI and runtime shutdown-drain repair.
+- Complete implementation: Slice 4 SQL, CLI, runtime, shutdown-drain repair and execution-permission preflight.
 - Tested: final full 165-test regression after repair, focused SQL/runtime, actual CLI and compile/lint/build gates described above.
-- Partially reviewed: Codex axes completed including repair follow-ups; Claude round 1 REVISE, runtime repair implemented and fully tested, fresh inspection pending.
-- Blocked: no current infrastructure blocker; no comparative speedup claim is established.
+- Partially reviewed: Codex axes covered the first repair; both Claude rounds returned REVISE. Final repair requires fresh independent inspection.
+- Blocked for closeout: configured two-inspection-round limit exhausted; an explicit extension is needed for another Claude inspection. No infrastructure blocker or comparative speedup claim.
 - Deferred: Slice 5 supervisor/reconciliation, Slice 6 telemetry/backpressure, Slice 7 comparative benchmarks and long-running stress tests.
 
 ## K. Next slice proposal
 
 Slice 5 adds an independent watchdog process role using the existing shard arbitration and history, with idempotent recovery/reconciliation under competing watchdogs. Expected paths: `src/watchdog.ts`, `src/cli.ts`, focused SQL migration only if necessary, `tests/integration/watchdog.test.ts`, configuration/docs and recorded evidence. It comes next because a restartable worker alone does not establish autonomous detection and diagnosis of stalled work. Scope and exact recovery algorithm require the next approved plan. Do not implement telemetry infrastructure or benchmark claims as part of this closeout.
 
-**STOP — Awaiting approval for the next slice.**
+**STOP — Awaiting an inspection-round extension to close Slice 4. Slice 5 has not started.**

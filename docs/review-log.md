@@ -1754,3 +1754,7 @@ No warranted abstraction or duplication finding in this narrow repair.
 Limitations: read-only review; I executed no tests. Parent reports the affected27 tests and typecheck/lint/build passed. Independent Claude approval remains outstanding; this review does not replace it.
 
 Final host status: Standards zero material findings; Spec zero residual findings in the final repair delta. Only report/evidence text changed after these reviews. Product/test candidate5104be3 is unchanged. Work is committed on build/slice4 and held pending the final independent gate; main remains824e261 with its original package/lock edits. Next action, if explicitly authorized: one additional fresh Claude inspection of this exact repaired candidate, not another implementation slice.
+
+## Slice 4 inspection extension authorization
+
+User answered "Continue" after the explanation that an additional Claude inspection was required before Slice 5. This authorizes one additional fresh inspection (round3) of the repaired candidate. Preserve the existing repairs and proof; do not label the previous REVISE verdicts approved. Codex remains builder/coordinator, Claude remains independent inspector, model/effort use CLI defaults. No new product code is changed for this inspection.

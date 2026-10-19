@@ -74,6 +74,24 @@ async function terminal(job: string) {
   return (await admin.query('SELECT * FROM pghelm.terminal WHERE job_id=$1', [job])).rows[0];
 }
 
+it('rejects missing execution privileges before acquiring a lease or starting an attempt', async () => {
+  const shard = nextShard++, job = await publish(shard);
+  await admin.query('REVOKE EXECUTE ON FUNCTION pghelm.fail_attempt(integer,uuid,bigint,uuid,text) FROM pghelm_worker');
+  let calls = 0;
+  const running = run(shard, { 'demo.text': async () => { calls++; throw new Error('synthetic failure'); } });
+  try {
+    await expect(running.promise).rejects.toThrow('WORKER_PRIVILEGES_MISSING');
+    expect(calls).toBe(0);
+    expect((await admin.query('SELECT owner,active_attempt_id FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0])
+      .toEqual({ owner: null, active_attempt_id: null });
+    expect((await admin.query('SELECT 1 FROM pghelm.attempt WHERE job_id=$1', [job])).rowCount).toBe(0);
+  } finally {
+    running.stop.abort();
+    await running.promise.catch(() => undefined);
+    await admin.query('GRANT EXECUTE ON FUNCTION pghelm.fail_attempt(integer,uuid,bigint,uuid,text) TO pghelm_worker');
+  }
+});
+
 it('executes a typed handler under restricted credentials and commits one durable success', async () => {
   const shard = nextShard++, job = await publish(shard);
   const seen: string[] = [];
@@ -304,13 +322,17 @@ it.each(['success', 'rejection'] as const)('shutdown-drain: preserves a handler 
     await new Promise<void>(resolve => context.signal.addEventListener('abort', () => resolve(), { once: true }));
     await delay(25);
     settled = true;
-    if (outcome === 'rejection') throw new Error('cooperative cancellation');
+    if (outcome === 'rejection') context.signal.throwIfAborted();
+    await admin.query('INSERT INTO public.execution_effect VALUES($1,$2) ON CONFLICT DO NOTHING',
+      [context.idempotencyScope, context.idempotencyKey]);
   } });
   try {
     await until(async () => started);
     running.stop.abort();
     await running.promise;
     expect(settled).toBe(true);
+    expect((await admin.query('SELECT 1 FROM public.execution_effect WHERE scope=$1 AND key=$2', [source.generation, job])).rowCount)
+      .toBe(outcome === 'success' ? 1 : 0);
     const state = (await admin.query('SELECT owner,active_attempt_id FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0];
     if (outcome === 'rejection') {
       expect(await terminal(job)).toBeUndefined();

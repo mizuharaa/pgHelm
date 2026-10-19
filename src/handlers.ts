@@ -8,6 +8,8 @@ export type HandlerContext = {
   idempotencyScope: string;
   idempotencyKey: string;
 };
+/** Resolve only when work is fully complete. Early cancellation must reject (signal.throwIfAborted());
+ * never return success for incomplete work. */
 export type HandlerRegistry = Partial<Record<Envelope['jobType'],
   (payload: Envelope['payload'], context: HandlerContext) => Promise<void>>>;
 

@@ -22,6 +22,13 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
   signal: AbortSignal, logger: Logger = pino()): Promise<void> {
   const config = { ...workerConfigSchema.parse(input), ...settings.parse(input) };
   await requireWorkerPrivileges(pool);
+  const privileges = await pool.query<{ allowed: boolean }>(`SELECT bool_and(has_function_privilege(current_user, signature, 'EXECUTE')) allowed
+    FROM unnest(ARRAY[
+      'pghelm.acquire_lease(integer,uuid,integer)', 'pghelm.renew_lease(integer,uuid,bigint,integer)',
+      'pghelm.release_lease(integer,uuid,bigint)', 'pghelm.start_attempt(integer,uuid,bigint,uuid)',
+      'pghelm.complete_attempt(integer,uuid,bigint,uuid)', 'pghelm.fail_attempt(integer,uuid,bigint,uuid,text)'
+    ]) AS required(signature)`);
+  if (privileges.rows[0]?.allowed !== true) throw new Error('WORKER_PRIVILEGES_MISSING');
   const owner = randomUUID();
   let lease: Lease | undefined;
   while (!signal.aborted && !lease) {

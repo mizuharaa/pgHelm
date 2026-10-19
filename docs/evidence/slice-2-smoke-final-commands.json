@@ -1,0 +1,22 @@
+[
+  {
+    "command": [
+      "pnpm.cmd",
+      "build"
+    ],
+    "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice2-verify",
+    "exit": 0,
+    "stdout": "\n> pghelm@0.1.0 build C:\\Users\\Khang\\pw\\pghelm-slice2-verify\n> tsc -p tsconfig.build.json\n\n",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "node",
+      "C:\\Users\\Khang\\tmp\\pghelm-slice2-smoke-final.mjs"
+    ],
+    "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice2-verify",
+    "exit": 0,
+    "stdout": "{\n  \"status\": \"passed\",\n  \"commit\": \"9dffd5b02c6af6e741db8f2a0af6af26ae3a7fa9\",\n  \"serverVersion\": \"17.11 (Debian 17.11-1.pgdg12+2)\",\n  \"checks\": {\n    \"newSourceLimit500\": \"passed\",\n    \"cliHandoffAndRestart\": \"passed\",\n    \"quarantine\": \"passed\",\n    \"nativeReceiveAckRestart\": \"passed\",\n    \"nativeDoesNotCreateEngineInbox\": \"passed; engine counts unchanged at 3 jobs / 4 receipts\"\n  },\n  \"evidence\": \"C:/Users/Khang/tmp/pghelm-slice2-smoke-final-results.json\"\n}\n",
+    "stderr": ""
+  }
+]

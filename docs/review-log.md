@@ -1151,3 +1151,14 @@ Host dispositions:
 Independent Codex two-axis review at clean `9dffd5b`, compared with `5dc9f86`: Spec agent reported zero violations after tracing the timer, default compatibility and regression cases; Standards agent reported zero hard violations or warranted code smells. Both were static reviews, not independent test execution. The timer-test author worked separately from these reviewers; the Standards reviewer excluded its earlier chaos-test authorship except for the host's new matcher adjustment.
 
 Post-inspection edits are limited to this record, status and operating instructions. Claude's approval applies to the frozen snapshot, not these later documentation edits. No source, test, migration or dependency changes follow inspection. Automated evidence remains at `9dffd5b`; no new smoke, benchmark or Slice 3 work was performed. The user can now review Slice 2 and proceed to the separate smoke walkthrough.
+
+
+## Post-repair Slice 2 smoke
+
+User "Next" authorized the smoke following Slice 2 closeout. Started 2026-10-19T04:22:20.968Z; finished 2026-10-19T04:22:37.260Z. Applied Ponytail: reused the existing external CLI smoke runner, changed its worktree/configuration/evidence destination and added a stored 500-event binding assertion. No production code or dependencies changed.
+
+Command: `python C:/Users/Khang/tmp/pghelm-slice2-smoke-final.py` (exit 0). It ran `pnpm.cmd build`, then `node C:/Users/Khang/tmp/pghelm-slice2-smoke-final.mjs` with hidden children in clean `C:/Users/Khang/pw/pghelm-slice2-verify` at `9dffd5b`. Both commands exited 0. Main `f874ddb` differs only in documentation from that code candidate; source, migrations and committed manifests match. Unrelated main package edits were excluded and preserved.
+
+Disposable pinned PostgreSQL 17.11: stored initial limit 500; repeated provisioning safe; three published source/job IDs matched durable accepted receipts; acknowledged cursor closed; a new dispatch process returned idle and retained exactly three jobs/receipts. Malformed JSON produced a fourth receipt in quarantine with exact original text and no job, and did not appear in CLI logs. A separate native PgQue queue received three events, acknowledged once in the same transaction and returned empty on restart, leaving engine counts at three jobs/four receipts. Container stopped after the run; existing Compose data was not used.
+
+Evidence: `docs/evidence/slice-2-smoke-final.json` and `docs/evidence/slice-2-smoke-final-commands.json`. The earlier smoke artifact remains historical. This new run postdates Claude's frozen approval and is host-executed evidence, not an additional Claude inspection. It does not rerun the 91-test suite, establish throughput or a speedup, implement worker execution, or begin Slice 3.

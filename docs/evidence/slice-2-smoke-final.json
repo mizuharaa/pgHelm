@@ -1,0 +1,399 @@
+{
+  "startedAt": "2026-10-19T04:22:20.968Z",
+  "node": "v24.21.0",
+  "image": "postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826",
+  "commit": "9dffd5b02c6af6e741db8f2a0af6af26ae3a7fa9",
+  "scope": "Slice 2 CLI handoff and native PgQue receive/ack; no worker execution or performance comparison",
+  "commands": [
+    {
+      "command": "node dist/cli.js dispatch-init",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383752732,\"pid\":52440,\"hostname\":\"Daniel\",\"generation\":\"0e028f2a-2fd8-4a94-964b-dac0d21d259b\",\"queue\":\"cli_f3af44bdb10245b99d57dd9c0baead59\",\"msg\":\"Dispatch source provisioned\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node dist/cli.js dispatch-init",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383753288,\"pid\":64628,\"hostname\":\"Daniel\",\"generation\":\"0e028f2a-2fd8-4a94-964b-dac0d21d259b\",\"queue\":\"cli_f3af44bdb10245b99d57dd9c0baead59\",\"msg\":\"Dispatch source provisioned\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node dist/cli.js publish-demo 3",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383753812,\"pid\":25012,\"hostname\":\"Daniel\",\"published\":[{\"jobId\":\"9ee67960-ad91-47da-94e1-772516383e68\",\"sourceId\":\"1\"},{\"jobId\":\"b7d86387-d589-4338-bead-732e98505fb7\",\"sourceId\":\"2\"},{\"jobId\":\"c947be72-b2d2-4a86-a67d-5c9e50d74eb2\",\"sourceId\":\"3\"}],\"msg\":\"Demo producer committed\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node dist/cli.js dispatch-tick",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383754403,\"pid\":34884,\"hostname\":\"Daniel\",\"ticked\":true,\"tick\":\"2\",\"msg\":\"Dispatch queue ticked\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node dist/cli.js dispatch-once",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383755102,\"pid\":61008,\"hostname\":\"Daniel\",\"status\":\"committed\",\"received\":3,\"accepted\":3,\"duplicate\":0,\"quarantined\":0,\"replayed\":0,\"msg\":\"Dispatch transaction finished\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node dist/cli.js dispatch-once",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383755601,\"pid\":41656,\"hostname\":\"Daniel\",\"status\":\"idle\",\"received\":0,\"accepted\":0,\"duplicate\":0,\"quarantined\":0,\"replayed\":0,\"msg\":\"Dispatch transaction finished\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node dist/cli.js dispatch-tick",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383756070,\"pid\":39432,\"hostname\":\"Daniel\",\"ticked\":true,\"tick\":\"3\",\"msg\":\"Dispatch queue ticked\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node dist/cli.js dispatch-once",
+      "exit": 0,
+      "stdout": "{\"level\":30,\"time\":1792383756571,\"pid\":58396,\"hostname\":\"Daniel\",\"status\":\"committed\",\"received\":1,\"accepted\":0,\"duplicate\":0,\"quarantined\":1,\"replayed\":0,\"msg\":\"Dispatch transaction finished\"}\n",
+      "stderr": ""
+    }
+  ],
+  "sql": [
+    {
+      "text": "SHOW server_version",
+      "values": [],
+      "rows": [
+        {
+          "server_version": "17.11 (Debian 17.11-1.pgdg12+2)"
+        }
+      ],
+      "command": "SHOW",
+      "rowCount": null
+    },
+    {
+      "text": "SELECT initial_batch_limit FROM pghelm.source WHERE source_generation=$1",
+      "values": [
+        "0e028f2a-2fd8-4a94-964b-dac0d21d259b"
+      ],
+      "rows": [
+        {
+          "initial_batch_limit": 500
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT r.msg_id,r.disposition,r.job_id,j.shard_id,j.envelope->'payload' AS payload\n    FROM pghelm.ingress_event r JOIN pghelm.job j USING(job_id)\n    WHERE r.source_generation=$1 ORDER BY r.msg_id",
+      "values": [
+        "0e028f2a-2fd8-4a94-964b-dac0d21d259b"
+      ],
+      "rows": [
+        {
+          "msg_id": "1",
+          "disposition": "accepted",
+          "job_id": "9ee67960-ad91-47da-94e1-772516383e68",
+          "shard_id": 14,
+          "payload": {
+            "text": "Demo job 1"
+          }
+        },
+        {
+          "msg_id": "2",
+          "disposition": "accepted",
+          "job_id": "b7d86387-d589-4338-bead-732e98505fb7",
+          "shard_id": 5,
+          "payload": {
+            "text": "Demo job 2"
+          }
+        },
+        {
+          "msg_id": "3",
+          "disposition": "accepted",
+          "job_id": "c947be72-b2d2-4a86-a67d-5c9e50d74eb2",
+          "shard_id": 9,
+          "payload": {
+            "text": "Demo job 3"
+          }
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 3
+    },
+    {
+      "text": "SELECT last_tick,current_batch,next_tick FROM pgque.get_consumer_info($1,$2)",
+      "values": [
+        "cli_f3af44bdb10245b99d57dd9c0baead59",
+        "cli_dispatch"
+      ],
+      "rows": [
+        {
+          "last_tick": "2",
+          "current_batch": null,
+          "next_tick": null
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT count(*)::int AS receipts,count(DISTINCT job_id)::int AS jobs\n    FROM pghelm.ingress_event WHERE source_generation=$1",
+      "values": [
+        "0e028f2a-2fd8-4a94-964b-dac0d21d259b"
+      ],
+      "rows": [
+        {
+          "receipts": 3,
+          "jobs": 3
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.insert_event($1,'pghelm.job',$2) AS id",
+      "values": [
+        "cli_f3af44bdb10245b99d57dd9c0baead59",
+        "{broken json"
+      ],
+      "rows": [
+        {
+          "id": "1505"
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT msg_id,disposition,reason,raw_payload,job_id FROM pghelm.ingress_event\n    WHERE source_generation=$1 AND msg_id=$2",
+      "values": [
+        "0e028f2a-2fd8-4a94-964b-dac0d21d259b",
+        "1505"
+      ],
+      "rows": [
+        {
+          "msg_id": "1505",
+          "disposition": "quarantined",
+          "reason": "malformed_json",
+          "raw_payload": "{broken json",
+          "job_id": null
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.create_queue($1)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59"
+      ],
+      "rows": [
+        {
+          "create_queue": 1
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.subscribe($1,$2)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59",
+        "native_consumer"
+      ],
+      "rows": [
+        {
+          "subscribe": 1
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.send($1,'native.demo',$2::text)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59",
+        "{\"native\":true,\"index\":0}"
+      ],
+      "rows": [
+        {
+          "send": "1"
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.send($1,'native.demo',$2::text)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59",
+        "{\"native\":true,\"index\":1}"
+      ],
+      "rows": [
+        {
+          "send": "2"
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.send($1,'native.demo',$2::text)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59",
+        "{\"native\":true,\"index\":2}"
+      ],
+      "rows": [
+        {
+          "send": "3"
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.force_tick($1)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59"
+      ],
+      "rows": [
+        {
+          "force_tick": "1"
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT pgque.ticker($1)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59"
+      ],
+      "rows": [
+        {
+          "ticker": "2"
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "BEGIN",
+      "values": [],
+      "rows": [],
+      "command": "BEGIN",
+      "rowCount": null
+    },
+    {
+      "text": "SELECT msg_id,batch_id,type,payload FROM pgque.receive($1,$2,1000)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59",
+        "native_consumer"
+      ],
+      "rows": [
+        {
+          "msg_id": "1",
+          "batch_id": "3",
+          "type": "native.demo",
+          "payload": "{\"native\":true,\"index\":0}"
+        },
+        {
+          "msg_id": "2",
+          "batch_id": "3",
+          "type": "native.demo",
+          "payload": "{\"native\":true,\"index\":1}"
+        },
+        {
+          "msg_id": "3",
+          "batch_id": "3",
+          "type": "native.demo",
+          "payload": "{\"native\":true,\"index\":2}"
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 3
+    },
+    {
+      "text": "SELECT pgque.ack($1) AS ack",
+      "values": [
+        "3"
+      ],
+      "rows": [
+        {
+          "ack": 1
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "COMMIT",
+      "values": [],
+      "rows": [],
+      "command": "COMMIT",
+      "rowCount": null
+    },
+    {
+      "text": "SELECT msg_id FROM pgque.receive($1,$2,1000)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59",
+        "native_consumer"
+      ],
+      "rows": [],
+      "command": "SELECT",
+      "rowCount": 0
+    },
+    {
+      "text": "SELECT current_batch FROM pgque.get_consumer_info($1,$2)",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59",
+        "native_consumer"
+      ],
+      "rows": [
+        {
+          "current_batch": null
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    },
+    {
+      "text": "SELECT (SELECT count(*)::int FROM pghelm.job) AS jobs,\n    (SELECT count(*)::int FROM pghelm.ingress_event) AS receipts,\n    (SELECT count(*)::int FROM pghelm.source WHERE queue_name=$1) AS native_engine_bindings",
+      "values": [
+        "native_f3af44bdb10245b99d57dd9c0baead59"
+      ],
+      "rows": [
+        {
+          "jobs": 3,
+          "receipts": 4,
+          "native_engine_bindings": 0
+        }
+      ],
+      "command": "SELECT",
+      "rowCount": 1
+    }
+  ],
+  "checks": {
+    "newSourceLimit500": "passed",
+    "cliHandoffAndRestart": "passed",
+    "quarantine": "passed",
+    "nativeReceiveAckRestart": "passed",
+    "nativeDoesNotCreateEngineInbox": "passed; engine counts unchanged at 3 jobs / 4 receipts"
+  },
+  "config": {
+    "SOURCE_GENERATION": "0e028f2a-2fd8-4a94-964b-dac0d21d259b",
+    "DISPATCH_QUEUE": "cli_f3af44bdb10245b99d57dd9c0baead59",
+    "DISPATCH_CONSUMER": "cli_dispatch",
+    "SHARD_COUNT": "16",
+    "MAX_BATCH_EVENTS": "500",
+    "DISPATCH_POLL_MS": "100",
+    "POOL_MAX": "4",
+    "QUEUE_NAME": "native_f3af44bdb10245b99d57dd9c0baead59",
+    "CONSUMER_NAME": "native_consumer",
+    "database": {
+      "host": "localhost",
+      "port": 32911,
+      "name": "pghelm",
+      "disposable": true
+    }
+  },
+  "serverVersion": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "status": "passed",
+  "finishedAt": "2026-10-19T04:22:37.260Z"
+}

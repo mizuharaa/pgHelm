@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { boundTransactionTime, transaction } from './db.js';
+import type { Envelope } from './envelope.js';
 
 const identity = z.object({ shardId: z.number().int().min(0).max(4095), owner: z.uuid() });
 const token = identity.extend({ epoch: z.string().regex(/^[1-9][0-9]{0,18}$/)
@@ -9,10 +10,15 @@ const ttl = z.number().int().min(100).max(60_000);
 export type LeaseToken = z.infer<typeof token>;
 export type Lease = LeaseToken & { expiresAt: string };
 export type Acquisition = (Lease & { status: 'acquired' | 'taken_over' | 'already_owned' }) | { status: 'unavailable' };
-export type Start = { status: 'idle' } | {
-  status: 'started' | 'already_started'; jobId: string; attemptId: string; attemptNo: number; epoch: string;
+export type Start = { status: 'idle' } | { status: 'waiting'; jobId: string; nextAttemptAt: string }
+  | { status: 'terminalized'; jobId: string; attemptId: string; errorCode: 'LEASE_EXPIRED' } | {
+  status: 'started' | 'already_started'; jobId: string; attemptId: string; attemptNo: number; epoch: string; envelope: Envelope;
 };
 export type Completion = { status: 'completed' | 'already_completed'; jobId: string; attemptId: string };
+const failureCode = z.enum(['HANDLER_ERROR', 'HANDLER_TIMEOUT']);
+export type FailureCode = z.infer<typeof failureCode>;
+export type Failure = { status: 'retry_scheduled' | 'terminal_failed' | 'already_failed'; jobId: string;
+  attemptId: string; terminal: boolean; nextAttemptAt: string | null; errorCode: FailureCode };
 
 async function transition<T>(pool: Pool, sql: string, values: unknown[]): Promise<T> {
   return transaction(pool, async client => {
@@ -52,11 +58,19 @@ export async function completeAttempt(pool: Pool, input: LeaseToken, attemptId: 
   return transition(pool, 'SELECT pghelm.complete_attempt($1,$2,$3,$4) AS value', [lease.shardId, lease.owner, lease.epoch, attemptId]);
 }
 
+export async function failAttempt(pool: Pool, input: LeaseToken, attemptId: string, errorCode: FailureCode): Promise<Failure> {
+  const lease = token.parse(input);
+  z.uuid().parse(attemptId);
+  failureCode.parse(errorCode);
+  return transition(pool, 'SELECT pghelm.fail_attempt($1,$2,$3,$4,$5) AS value',
+    [lease.shardId, lease.owner, lease.epoch, attemptId, errorCode]);
+}
+
 // This read reconciles durable facts; it does not authorize executing or completing work.
 export async function inspectAttempt(pool: Pool, attemptId: string) {
   z.uuid().parse(attemptId);
   return (await pool.query(`SELECT a.attempt_id,a.job_id,a.shard_id,a.owner,a.epoch::text,a.attempt_no,
-    o.kind AS outcome,t.job_id AS terminal_job_id FROM pghelm.attempt a
+    o.kind AS outcome,o.reason_code,o.next_attempt_at,t.kind AS terminal_kind,t.job_id AS terminal_job_id FROM pghelm.attempt a
     LEFT JOIN pghelm.attempt_outcome o USING(attempt_id) LEFT JOIN pghelm.terminal t USING(attempt_id)
     WHERE a.attempt_id=$1`, [attemptId])).rows[0] ?? null;
 }

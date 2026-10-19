@@ -11,5 +11,6 @@ GRANT SELECT ON pghelm.shard, pghelm.attempt, pghelm.attempt_outcome,
   pghelm.terminal, pghelm.coordination_event TO pghelm_worker;
 GRANT EXECUTE ON FUNCTION pghelm.acquire_lease(integer,uuid,integer),
   pghelm.renew_lease(integer,uuid,bigint,integer), pghelm.release_lease(integer,uuid,bigint),
-  pghelm.start_attempt(integer,uuid,bigint,uuid), pghelm.complete_attempt(integer,uuid,bigint,uuid)
+  pghelm.start_attempt(integer,uuid,bigint,uuid), pghelm.complete_attempt(integer,uuid,bigint,uuid),
+  pghelm.fail_attempt(integer,uuid,bigint,uuid,text)
   TO pghelm_worker;

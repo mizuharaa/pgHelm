@@ -70,6 +70,8 @@ export function createTelemetry(role: TelemetryRole, options: { traceEndpoint?: 
   });
   const tracer = provider.getTracer('pghelm');
   let server: Server | undefined;
+  let listening: Promise<void> | undefined;
+  let closing: Promise<void> | undefined;
   let closed = false;
   const sockets = new Set<Socket>();
   return {
@@ -121,27 +123,31 @@ export function createTelemetry(role: TelemetryRole, options: { traceEndpoint?: 
         socket.on('close', () => sockets.delete(socket));
       });
       const endpoint = server;
-      await new Promise<void>((resolve, reject) => {
+      listening = new Promise<void>((resolve, reject) => {
         const onError = () => { server = undefined; reject(new Error('TELEMETRY_LISTEN_FAILED')); };
         endpoint.once('error', onError);
         endpoint.listen(port, '127.0.0.1', () => { endpoint.removeListener('error', onError); resolve(); });
       });
+      await listening;
       return endpoint;
     },
-    async close() {
-      if (closed) return;
-      closed = true;
-      if (server) {
-        const endpoint = server;
-        server = undefined;
-        const done = new Promise<void>(resolve => endpoint.close(() => resolve()));
-        for (const socket of sockets) socket.destroy();
-        await done;
-      }
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([provider.shutdown().catch(() => {}).then(stopExporter),
-        new Promise<void>(resolve => { timer = setTimeout(resolve, 1500); })]);
-      clearTimeout(timer);
+    close() {
+      return closing ??= (async () => {
+        closed = true;
+        // Closing before Node's asynchronous listen finishes can cancel its callback forever.
+        await listening?.catch(() => {});
+        if (server) {
+          const endpoint = server;
+          server = undefined;
+          const done = new Promise<void>(resolve => endpoint.close(() => resolve()));
+          for (const socket of sockets) socket.destroy();
+          await done;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([provider.shutdown().catch(() => {}).then(stopExporter),
+          new Promise<void>(resolve => { timer = setTimeout(resolve, 1500); })]);
+        clearTimeout(timer);
+      })();
     },
   };
 }

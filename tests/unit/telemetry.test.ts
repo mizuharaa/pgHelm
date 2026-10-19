@@ -133,4 +133,51 @@ describe('bounded process telemetry', () => {
     await pool.end();
     await telemetry.close();
   });
+  it('drops trace overload within the configured queue while job counters remain usable', async () => {
+    const batches: number[] = [];
+    const waiting: (() => void)[] = [];
+    let released = false;
+    const telemetry = createTelemetry('worker', { sampleRatio: 1, spanExporter: {
+      export(spans, done) {
+        batches.push(spans.length);
+        if (released) done({ code: 0 }); else waiting.push(() => done({ code: 0 }));
+      },
+      shutdown: async () => {},
+    } });
+    for (let n = 0; n < 2000; n++) {
+      telemetry.startSpan('worker.handler', { jobId: `job-${n}` }).end();
+      telemetry.event('completed');
+    }
+    await Promise.resolve();
+    released = true;
+    for (const finish of waiting) finish();
+    await telemetry.close();
+    expect(batches.every(size => size <= 64)).toBe(true);
+    const total = batches.reduce((sum, size) => sum + size, 0);
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThanOrEqual(576); // 512 queued plus at most one 64-span export in flight.
+    expect(await telemetry.registry.metrics()).toContain('event="completed",role="worker"} 2000');
+  });
+  it('keeps HTTP errors safe, rejects duplicate listeners and recovers from port collisions', async () => {
+    const first = createTelemetry('worker');
+    const second = createTelemetry('watchdog');
+    for (const port of [-1, 65536, NaN, 1.5]) await expect(first.serve(port)).rejects.toThrow('TELEMETRY_PORT');
+    const server = await first.serve(0, () => { throw new Error('secret-password'); });
+    const port = (server.address() as AddressInfo).port;
+    await expect(first.serve(0)).rejects.toThrow('TELEMETRY_ALREADY_SERVING');
+    await expect(second.serve(port)).rejects.toThrow('TELEMETRY_LISTEN_FAILED');
+    const response = await fetch(`http://127.0.0.1:${port}/metrics`);
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe('METRICS_UNAVAILABLE\n');
+    await second.serve(0);
+    await Promise.all([first.close(), second.close()]);
+  });
+  it('closes safely when shutdown races the asynchronous listener startup', async () => {
+    const telemetry = createTelemetry('worker');
+    const starting = telemetry.serve(0);
+    const closing = telemetry.close();
+    const server = await starting;
+    await closing;
+    expect(server.listening).toBe(false);
+  }, 3000);
 });

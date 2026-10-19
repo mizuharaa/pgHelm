@@ -37,9 +37,10 @@ export async function runTicker(pool: Pool, signal: AbortSignal, telemetry?: Tel
       // One committed transaction per operation; step2 must see committed step1.
       const span = telemetry?.startSpan('ticker.tick', { 'ticker.task': task.name });
       try {
-        if (await schedulerCall(pool, task.sql)) telemetry?.event('tick_succeeded');
+        const ran = await schedulerCall(pool, task.sql);
+        if (ran && task.name === 'ticker') telemetry?.event('tick_succeeded');
       } catch (error) {
-        telemetry?.event('tick_failed');
+        if (task.name === 'ticker') telemetry?.event('tick_failed');
         span?.setStatus({ code: 2, message: 'scheduler_failed' }); throw error;
       } finally { span?.end(); }
       task.next = performance.now() + task.interval;

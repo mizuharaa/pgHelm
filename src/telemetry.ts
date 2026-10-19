@@ -14,7 +14,7 @@ const events = ['dispatch_committed', 'dispatch_failed', 'jobs_dispatched', 'qua
   'watchdog_abandoned', 'watchdog_observation_failed', 'trace_export_failed', 'tick_succeeded', 'tick_failed'] as const;
 const stages = ['dispatch_transaction', 'handler'] as const;
 const gauges = ['active_jobs', 'concurrency_limit'] as const;
-const spanNames = ['dispatcher.receive_stage_ack', 'worker.attempt', 'worker.handler', 'worker.complete',
+const spanNames = ['dispatcher.stage_ack', 'worker.attempt', 'worker.handler', 'worker.complete',
   'watchdog.recover', 'ticker.tick', 'producer.enqueue', 'monitor.sample'] as const;
 export type TelemetryRole = 'dispatcher' | 'worker' | 'watchdog' | 'ticker' | 'monitor' | 'producer';
 export type Telemetry = ReturnType<typeof createTelemetry>;

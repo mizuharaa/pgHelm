@@ -103,7 +103,7 @@ try {
     const spans = result.data?.[0]?.spans;
     return spans?.some(span => span.operationName === 'worker.complete') ? result.data[0] : false;
   });
-  for (const name of ['producer.enqueue', 'dispatcher.receive_stage_ack', 'worker.handler', 'worker.complete']) {
+  for (const name of ['producer.enqueue', 'dispatcher.stage_ack', 'worker.handler', 'worker.complete']) {
     assert.ok(trace.spans.some(span => span.operationName === name), `Missing trace stage ${name}`);
   }
   const jobSpan = trace.spans.find(span => span.operationName === 'worker.handler'

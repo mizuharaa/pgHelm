@@ -187,7 +187,7 @@ export async function dispatchOnce(pool: Pool, input: DispatchConfig, telemetry?
       for (const message of messages) {
         if (telemetry) {
           const job = validateEnvelope(message.payload).value;
-          const span = telemetry.startSpan('dispatcher.receive_stage_ack', {
+          const span = telemetry.startSpan('dispatcher.stage_ack', {
             'source.event_id': message.msg_id, 'source.generation': config.generation,
             ...(job ? { 'job.id': job.jobId } : {}),
           }, typeof job?.traceparent === 'string' ? job.traceparent : undefined);

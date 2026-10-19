@@ -31,7 +31,7 @@ Make slow/stuck jobs diagnosable without letting telemetry authorize work or alt
 - Watchdog agent: src/watchdog.ts, tests/integration/watchdog-observation.test.ts. Repair reporting/progress only; host instruments after merge.
 - Host: package.json/pnpm-lock.yaml; src/cli.ts/config.ts/envelope.ts/dispatcher.ts/execution.ts/ticker.ts and optional small monitor/process-group modules; integration tests; infra/observability Compose/config/dashboard; README/.env and docs/evidence/review/report. No concurrent edits to agent-owned paths.
 
-Expected pinned dependencies: prom-client15.1.3 and OpenTelemetry API1.9.1, SDK trace node/base/resources2.12.0, OTLP HTTP exporter0.223.0. These supply standard exposition and tracing rather than custom protocols. Verify actual installed APIs and compatibility. Existing app dependencies are otherwise unchanged.
+Pinned dependencies: @prometheus-io/client0.16.1 and OpenTelemetry API1.9.1, SDK trace node/base/resources2.12.0, OTLP HTTP exporter0.223.0. The initial prom-client15.1.3 choice was deprecated; its official maintained successor supplies the same registry/counter/histogram interface and supports the pinned Node24 runtime. These supply standard exposition and tracing rather than custom protocols. Existing app dependencies are otherwise unchanged.
 
 ## Falsification and exit criteria
 
@@ -44,4 +44,4 @@ Expected pinned dependencies: prom-client15.1.3 and OpenTelemetry API1.9.1, SDK 
 - Run focused RED/GREEN checks, actual CLI/HTTP/exporter/Compose smoke, typecheck/lint/build and full real-PostgreSQL regression. Record commands/exits/environment. No mocked lock correctness; compare snapshots to actual SQL data.
 - Independently review final snapshot; repair credible findings with a reproducer, retest and obtain fresh inspection. Deliver A-K report and stop before Slice7.
 
-Primary references inspected: https://github.com/prometheus/client_js (prom-client predecessor API; pinned15.1.3 types are authoritative), https://opentelemetry.io/docs/languages/js/instrumentation/, https://www.postgresql.org/docs/17/monitoring-stats.html. Sampling and aggregation costs must be measured later, not assumed negligible.
+Primary references inspected: https://github.com/prometheus/client_js (maintained @prometheus-io/client package; installed0.16.1 types verified), https://opentelemetry.io/docs/languages/js/instrumentation/, https://www.postgresql.org/docs/17/monitoring-stats.html. Sampling and aggregation costs must be measured later, not assumed negligible.

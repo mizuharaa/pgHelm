@@ -10,6 +10,7 @@ import { migrate } from '../../src/migrate.js';
 import { dispatchOnce, provisionSource, publishDemo } from '../../src/dispatcher.js';
 import { runExecutionGroup } from '../../src/execution.js';
 import { createTelemetry } from '../../src/telemetry.js';
+import { runTicker } from '../../src/ticker.js';
 
 let container: StartedPostgreSqlContainer | undefined;
 let admin: ReturnType<typeof createPool>, worker: ReturnType<typeof createPool>;
@@ -83,7 +84,7 @@ it('bounds two simultaneous handlers and shares valid traces through durable dis
   await until(async () => exporter.getFinishedSpans().some(span => span.name === 'worker.complete'));
   const spans = exporter.getFinishedSpans();
   const rootTrace = producer.spanContext().traceId;
-  for (const name of ['dispatcher.receive_stage_ack', 'worker.attempt', 'worker.handler', 'worker.complete']) {
+  for (const name of ['dispatcher.stage_ack', 'worker.attempt', 'worker.handler', 'worker.complete']) {
     expect(spans.some(span => span.name === name && span.spanContext().traceId === rootTrace)).toBe(true);
   }
   expect(JSON.stringify(spans.map(span => span.attributes))).not.toContain('SECRET_PAYLOAD');
@@ -95,8 +96,33 @@ it('rejects excess or duplicate workers before acquiring any shard', async () =>
   await expect(runExecutionGroup(worker, [config(0), config(0)], 2, {}, stop.signal, logger)).rejects.toThrow();
   expect((await admin.query('SELECT count(*)::int n FROM pghelm.shard WHERE owner IS NOT NULL')).rows[0].n).toBe(0);
 });
+it('cancels and drains sibling workers when a shard cannot be acquired', async () => {
+  await expect(runExecutionGroup(worker, [config(0), config(2)], 2, {}, new AbortController().signal, logger))
+    .rejects.toThrow('SHARD_NOT_FOUND');
+  expect((await admin.query('SELECT count(*)::int n FROM pghelm.shard WHERE owner IS NOT NULL')).rows[0].n).toBe(0);
+});
+it('counts one ticker call independently of its three maintenance calls', async () => {
+  const telemetry = createTelemetry('ticker');
+  const stop = new AbortController();
+  const startSpan = telemetry.startSpan;
+  const tasks: unknown[] = [];
+  telemetry.startSpan = (name, attributes, parent) => {
+    tasks.push(attributes?.['ticker.task']);
+    const span = startSpan(name, attributes, parent);
+    if (attributes?.['ticker.task'] === 'rotation_step2') {
+      const end = span.end.bind(span);
+      span.end = () => { end(); stop.abort(); };
+    }
+    return span;
+  };
+  try {
+    await runTicker(admin, stop.signal, telemetry);
+    expect(tasks).toEqual(['ticker', 'maintenance', 'retry', 'rotation_step2']);
+    expect(await telemetry.registry.metrics()).toContain('event="tick_succeeded",role="ticker"} 1');
+  } finally { await telemetry.close(); }
+});
 it('producer writes a valid trace context into the durable envelope', async () => {
-  const telemetry = createTelemetry('producer');
+  const telemetry = createTelemetry('producer', { sampleRatio: 1 });
   try {
     const [job] = await publishDemo(admin, source, 1, telemetry);
     await admin.query('SELECT pgque.force_tick($1)', [source.queue]);
@@ -105,4 +131,18 @@ it('producer writes a valid trace context into the durable envelope', async () =
     const envelope = (await admin.query('SELECT envelope FROM pghelm.job WHERE job_id=$1', [job!.jobId])).rows[0].envelope;
     expect(envelope.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/);
   } finally { await telemetry.close(); }
+});
+it('completes real jobs while its trace exporter fails', async () => {
+  const telemetry = createTelemetry('worker', { sampleRatio: 1, spanExporter: {
+    export(_spans, done) { done({ code: 1, error: new Error('synthetic exporter outage') }); }, shutdown: async () => {},
+  } });
+  const stop = new AbortController();
+  const running = runExecutionGroup(worker, [config(0), config(1)], 2,
+    { 'demo.text': async () => { await delay(1200); } }, stop.signal, logger, telemetry);
+  void running.catch(() => undefined);
+  try {
+    await until(async () => (await admin.query('SELECT count(*)::int n FROM pghelm.job j WHERE NOT EXISTS (SELECT 1 FROM pghelm.terminal t WHERE t.job_id=j.job_id)')).rows[0].n === 0);
+    await until(async () => (await telemetry.registry.metrics()).includes('event="trace_export_failed",role="worker"}'));
+    expect(await telemetry.registry.metrics()).toContain('event="completed",role="worker"} 1');
+  } finally { stop.abort(); await running; await telemetry.close(); }
 });

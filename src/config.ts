@@ -68,3 +68,19 @@ export function readWorkerConfig(shardId: string | undefined, env: NodeJS.Proces
   validateLocalDatabaseUrl(parsed.data.databaseUrl);
   return parsed.data;
 }
+
+export const watchdogConfigSchema = z.object({
+  databaseUrl: z.string().min(1), poolMax: z.number().int().min(1).max(16),
+  pageSize: z.number().int().min(1).max(256), pollMs: z.number().int().min(10).max(60_000),
+});
+export type WatchdogConfig = z.infer<typeof watchdogConfigSchema>;
+
+export function readWatchdogConfig(env: NodeJS.ProcessEnv = process.env): WatchdogConfig {
+  const parsed = watchdogConfigSchema.safeParse({
+    databaseUrl: env.WATCHDOG_DATABASE_URL, poolMax: Number(env.WATCHDOG_POOL_MAX ?? 2),
+    pageSize: Number(env.WATCHDOG_PAGE_SIZE ?? 32), pollMs: Number(env.WATCHDOG_POLL_MS ?? 250),
+  });
+  if (!parsed.success) throw new Error('Invalid watchdog configuration: separate WATCHDOG_DATABASE_URL and bounded settings required');
+  validateLocalDatabaseUrl(parsed.data.databaseUrl);
+  return parsed.data;
+}

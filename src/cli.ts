@@ -1,5 +1,5 @@
 import { pino } from 'pino';
-import { readConfig, readDispatchConfig, readWorkerConfig } from './config.js';
+import { readConfig, readDispatchConfig, readWorkerConfig, readWatchdogConfig } from './config.js';
 import { createPool, transaction } from './db.js';
 import { migrate } from './migrate.js';
 import { requireConsumer, runTicker, schedulerCall } from './ticker.js';
@@ -8,10 +8,26 @@ import { DispatchFailure, dispatchOnce, provisionSource, publishDemo, requireSou
 import { runLeaseWorker } from './worker.js';
 import { runExecutionWorker } from './execution.js';
 import { demoHandlers } from './handlers.js';
+import { runWatchdog } from './watchdog.js';
 
 const logger = pino();
 async function main() {
   const command = process.argv[2];
+  if (command === 'watchdog') {
+    const config = readWatchdogConfig();
+    const pool = createPool(config.databaseUrl, { max: config.poolMax });
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    try { await runWatchdog(pool, config, controller.signal, logger); }
+    finally {
+      process.removeListener('SIGINT', stop);
+      process.removeListener('SIGTERM', stop);
+      await pool.end();
+    }
+    return;
+  }
   if (command === 'lease-worker' || command === 'worker') {
     const config = readWorkerConfig(process.argv[3]);
     const pool = createPool(config.databaseUrl, { max: config.poolMax });
@@ -98,6 +114,8 @@ main().catch((error: unknown) => {
   const safeMessages = new Set([
     'Unknown command', 'ENGINE_CONFIG_MISMATCH', 'SOURCE_BINDING_MISMATCH',
     'WORKER_PRIVILEGES_TOO_BROAD', 'WORKER_PRIVILEGES_MISSING', 'SHARD_NOT_FOUND', 'LEASE_NOT_CURRENT', 'ATTEMPT_ACTIVE',
+    'WATCHDOG_PRIVILEGES_TOO_BROAD', 'WATCHDOG_PRIVILEGES_MISSING',
+    'Invalid watchdog configuration: separate WATCHDOG_DATABASE_URL and bounded settings required',
     'ATTEMPT_MISMATCH', 'HEAD_MISMATCH',
     'HANDLER_DID_NOT_STOP', 'EXECUTION_ENVELOPE_INVALID',
     'Invalid worker configuration: separate WORKER_DATABASE_URL and bounded lease settings required',

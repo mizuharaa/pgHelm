@@ -1,0 +1,58 @@
+{
+  "command": "pnpm exec vitest run tests/integration/watchdog.test.ts",
+  "node": "v24.21.0",
+  "postgresImage": "postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826",
+  "pgqueCommit": "dff3a906276068ad2433312bbc7c95a577deff53",
+  "workerTtlMs": 1000,
+  "workerRenewMs": 200,
+  "watchdogPollMs": 25,
+  "watchdogPageSize": 32,
+  "failureModel": "synthetic local worker process termination; PostgreSQL stays available; standby worker available",
+  "samples": [
+    {
+      "shard": 16,
+      "job": "334fd823-b01f-457b-a12d-c2917321c3d6",
+      "crashWindow": "before",
+      "originalEpoch": "1",
+      "expiresAt": "2026-10-19 19:10:23.496991+00",
+      "winner": "taken_over",
+      "epoch": "2",
+      "acquired_at": "2026-10-19 19:10:23.529663+00",
+      "accepted_at": "2026-10-19 19:10:23.585132+00",
+      "watchdog_at": null,
+      "reassignment_ms": "32.672000",
+      "completion_ms": "88.141000",
+      "watchdog_ms": null
+    },
+    {
+      "shard": 17,
+      "job": "85055df9-45a3-4c51-b222-11dc20a98020",
+      "crashWindow": "after",
+      "originalEpoch": "1",
+      "expiresAt": "2026-10-19 19:10:26.131535+00",
+      "winner": "taken_over",
+      "epoch": "2",
+      "acquired_at": "2026-10-19 19:10:26.151174+00",
+      "accepted_at": "2026-10-19 19:10:26.210904+00",
+      "watchdog_at": null,
+      "reassignment_ms": "19.639000",
+      "completion_ms": "79.369000",
+      "watchdog_ms": null
+    },
+    {
+      "shard": 18,
+      "job": "95b85d7d-4106-4671-82a6-597fbc116046",
+      "crashWindow": "before",
+      "originalEpoch": "1",
+      "expiresAt": "2026-10-19 19:10:28.534654+00",
+      "winner": "taken_over",
+      "epoch": "2",
+      "acquired_at": "2026-10-19 19:10:28.57793+00",
+      "accepted_at": "2026-10-19 19:10:28.632711+00",
+      "watchdog_at": null,
+      "reassignment_ms": "43.276000",
+      "completion_ms": "98.057000",
+      "watchdog_ms": null
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Slice 5 — Watchdog and automated recovery
 
-Draft closeout: SQL implementation and its 24 focused PostgreSQL tests are complete. The prior Slice 4 regression was rerun before implementation: 171/171 passed, including the actual CLI smoke. Integrated runtime/process evidence, final full regression, recovery measurements and fresh Claude inspection are **PENDING**. This report does not yet declare Slice 5 complete.
+Implementation, integrated proof, and Codex Standards/Spec review are complete. Before implementation, the prior Slice 4 regression passed 171/171 including the actual CLI smoke. The integrated candidate passed **221/221 tests across 19 files**, zero failures/skips, in **329.54 s**; typecheck/lint/build also passed. Fresh Claude inspection is **PENDING**, so this report does not yet declare Slice 5 complete.
 
 ## A. What we built
 
@@ -50,6 +50,8 @@ Migration `0005-watchdog.sql` adds no table, column or index. Earlier migrations
 
 The watchdog reads selected `pghelm.job` columns for indexed first-pending-head lookup using `(shard_id,ingest_seq)` beyond the shard's progress. It does not read the pgHelm envelope or write jobs, terminals, source receipts or retry eligibility. No recovery action deletes data.
 
+Even a still-current or unowned shard is row-locked during inspection. Those locks can dirty tuple headers and generate WAL; skipping an UPDATE is not a zero-write-cost claim. The fixed shard count bounds the scan, but extra watchdogs still add database work. Throughput and write amplification require the later benchmark harness.
+
 `pghelm.expire_shard(integer)` is a `SECURITY DEFINER` function with fixed `search_path`, qualified table references, READ COMMITTED validation, bounded shard input and no PUBLIC execution. It returns `current`, `unowned`, `busy`, `missing`, or `expired`. An expired result carries the new epoch as text, prior owner, nullable attempt/head identity, prior deadline and database recovery timestamp. The runtime returns success only after observing COMMIT.
 
 `infra/watchdog-role.sql` creates a NOLOGIN group with schema usage, shard SELECT, SELECT on only `job_id`, `shard_id`, `ingest_seq`, `staged_at`, and expiry-function EXECUTE. Explicit PL/pgSQL usage permits the bounded transaction helper when PUBLIC language usage is revoked. Separate logins inherit this group. Startup rejects missing privileges, worker/private transition execution, direct writes and excessive pgHelm reads.
@@ -64,8 +66,10 @@ The watchdog reads selected `pghelm.job` columns for indexed first-pending-head 
 - `src/config.ts`, `src/cli.ts`: independent watchdog configuration, CLI lifecycle and safe diagnostics.
 - `tests/unit/watchdog-config.test.ts`: independent credentials and configuration bounds.
 - `tests/integration/watchdog-sql.test.ts`: 24 real PostgreSQL transition, race, fault, privilege and migration cases.
-- `tests/integration/watchdog.test.ts`, `tests/helpers/watchdog-child.mjs`: integrated pass/process fault tests and recovery samples; verification **PENDING** in this draft.
-- `.env.example`, `README.md`, `AGENTS.md`, `docs/slice-5-plan.md`, this report, `docs/review-log.md` and `docs/evidence/`: operational instructions, authorization, reviews and evidence. Final changed-path/evidence inventory **PENDING** host closeout.
+- `tests/integration/watchdog.test.ts`, `tests/helpers/watchdog-child.mjs`: integrated pass/process fault tests and recovery samples.
+- `tests/integration/watchdog-connection.test.ts`: real stalled TCP handshake followed by reconnection to restricted PostgreSQL.
+- `.env.example`, `README.md`, `AGENTS.md`, `docs/slice-5-plan.md`, this report and `docs/review-log.md`: operational instructions, authorization and review dispositions.
+- `docs/evidence/slice-5-{commands,full,runtime-fixed,recovery-samples,connection-red,connection-green}.json`: command logs, raw test reports, recovery samples and timeout regression evidence.
 
 No dependency is added. Existing main-checkout package and lockfile edits are outside this slice and must remain preserved; tests use the committed dependency graph in isolated worktrees.
 
@@ -81,11 +85,23 @@ These are distinct runs, not additive totals. The baseline does not validate new
 | Same test file with `red-role-tests.json`, then `green-role-tests.json` output | RED: **1 passed, 1 failed**, exit **1**, missing role artifact. GREEN: **2/2 passed**, exit **0**. | Role provisioning and effective permission behavior work with PUBLIC PL/pgSQL usage revoked. The RED result was missing setup, not a demonstrated privilege exploit. |
 | `pnpm exec vitest run tests/integration/watchdog-sql.test.ts --reporter=verbose --reporter=json --outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-faults-tests.json` | **24/24 passed**, zero skipped; **20.23 s** Vitest duration; exit **0** at SQL-lane commit `062854a`. | Actual lock ordering, competing restricted connections, rollback/backend death, lost COMMIT reply, retry/budget preservation, malformed inputs, unsupported isolation, epoch overflow and populated Slice 4 upgrade. |
 | `pnpm run typecheck`; `pnpm run lint` in the SQL worktree | Both exit **0**. | Strict types and repository lint at the SQL-lane snapshot; not final integrated gates. |
-| Integrated watchdog runtime/process suite | **PENDING** | No process recovery measurement is claimed by this draft. |
-| Final integrated typecheck, lint, build and full regression | **PENDING** | Required before Slice 5 closeout. |
-| Independent Codex Standards/Spec and fresh Claude inspection | **PENDING** | Static review is separate from executed tests. |
+| `pnpm exec vitest run tests/integration/watchdog.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-5-runtime-fixed.json` | **14/14 passed**, **27.90 s**, exit **0**. Earlier run: 10 passed, 3 failed plus teardown errors from the incorrect lock-wait fixture. | Actual competing watchdog/worker processes, killed workers, one idempotent effect per job, retained canceled cursor, safe lost-COMMIT rescan, required/restricted permissions, page retry/exhaustion observations. |
+| `pnpm exec vitest run tests/integration/watchdog-connection.test.ts` (lane RED/GREEN; reporter paths in raw evidence) | RED: **1 failed**, code-less driver handshake timeout. GREEN: **1/1 passed**, **7.33 s**, exit **0**. | Actual stalled TCP handshake retries and later completes a scan against restricted PostgreSQL. |
+| `pnpm run typecheck`; `pnpm run lint`; `pnpm run build` | All exit **0** in the integrated checkout. Initial lint found an unused test logger; removed and lint rerun. | Strict types, lint and compilation. |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-5-full.json` | **221/221 passed**, **19 files**, zero failures/skips, **329.54 s**, exit **0**. | Complete integrated regression, including prior dispatcher/execution/CLI paths and all new watchdog tests. |
+| Independent Codex Standards/Spec review at `53b34e5` | Both completed, no residual findings after repairs. Fresh Claude inspection **PENDING**. | Static review is separate from executed tests. |
 
-Raw SQL-lane command stdout/stderr, exit codes and timing are in `C:/Users/Khang/tmp/pghelm-slice5-sql-*.json`; the final focused test report is `pghelm-slice5-sql-faults-tests.json`. Baseline command evidence is `C:/Users/Khang/tmp/pghelm-slice4-slice5-baseline.json`. Committed evidence paths and final candidate SHA are **PENDING** host aggregation.
+Raw SQL-lane command stdout/stderr, exit codes and timing are in `C:/Users/Khang/tmp/pghelm-slice5-sql-*.json`; the final focused test report is `pghelm-slice5-sql-faults-tests.json`. Baseline and host command evidence is collected in [slice-5-commands.json](evidence/slice-5-commands.json). Product/test snapshot: `53b34e5`; subsequent report/evidence commits do not change executable behavior. The full run started before deletion of an unused test logger, with no executable test change.
+
+The full run recorded these three actual local fault-injection samples. Times start at the killed worker's final committed lease expiry, not at process termination. TTL was 1,000 ms, renewal 200 ms, worker poll 20 ms, two watchdogs each polling 32 shards with 25 ms pauses; PostgreSQL remained available. A standby worker won direct takeover in all three, so these numbers are **not watchdog-action latency**. Separate process and SQL cases prove watchdog-only expiry. Each trial produced two attempts, one accepted terminal completion and one row in an idempotent synthetic effect sink.
+
+| Crash point | Expiry to replacement acquisition | Expiry to accepted completion | Recovery winner |
+|---|---:|---:|---|
+| Before effect | 32.672 ms | 88.141 ms | Direct worker takeover |
+| After effect | 19.639 ms | 79.369 ms | Direct worker takeover |
+| Before effect | 43.276 ms | 98.057 ms | Direct worker takeover |
+
+[Raw timestamps and environment](evidence/slice-5-recovery-samples.json) permit subtraction and inspection. Three correctness trials establish neither percentiles nor a throughput/scaling result. The effect sink's uniqueness constraint supplies deduplication; arbitrary external effects remain at-least-once.
 
 ## G. Failure audit
 
@@ -93,9 +109,9 @@ The executed SQL tests examine two watchdog connections racing on one expired at
 
 Privilege tests deny worker/PgQue calls, pgHelm payload reads, schema creation and direct writes while permitting bounded recovery. Epoch overflow and inconsistent immutable history fail without partially changing ownership or creating a recovery event. A migration test preserves populated success/failure/abandonment history, jobs, prior audit events and migration checksums.
 
-No SQL transition defect was found in those 24 cases. The build initially lacked the expiry function and role artifact; those were implemented through the recorded RED/GREEN checks. Integrated runtime defects, their reproducing tests, independent findings and repair dispositions are **PENDING** host verification and review.
+No SQL transition defect was found in those 24 cases. The build initially lacked the expiry function and role artifact; those were implemented through the recorded RED/GREEN checks. Independent review found the runtime failed permanently on a code-less driver handshake timeout. A real stalled TCP connection reproduced it, and the narrow retry classification passed the same recovery test. Spec review found missing reporting assertions; the new exhausted-head/due-retry test closes that gap. The initial process-test fixture waited for a SKIP LOCKED acquisition to block; removing that impossible wait fixed the test and its timeout-related teardown errors. All failures remain in the evidence rather than being treated as successful proof.
 
-Unresolved limits: recovery requires PostgreSQL availability; execution additionally requires an available assigned worker. Long-lived contention can delay observation. Wall-clock jumps affect lease liveness, though epochs still fence authority. Incomplete cancellation cannot prevent arbitrary external effects. Recovery history remains unbounded until a separately approved safe retention policy exists. Invariants 3–5 have focused SQL evidence here; runtime concurrency/resource bounds, diagnostic behavior and repeated real-process recovery remain **PENDING**. Invariant 7 gains no destructive maintenance path, and invariant 10 permits no throughput or reliability extrapolation from these correctness tests.
+Unresolved limits: recovery requires PostgreSQL availability; execution additionally requires an available assigned worker. Long-lived contention can delay observation. Wall-clock jumps affect lease liveness, though epochs still fence authority. Incomplete cancellation cannot prevent arbitrary external effects. Recovery history remains unbounded until a separately approved safe retention policy exists. Invariants 3–5 and bounded runtime recovery/diagnostics have executable local evidence; production availability, prolonged overload and storage scalability remain unproved. Invariant 7 gains no destructive maintenance path, and invariant 10 permits no throughput or reliability extrapolation from these correctness tests.
 
 ## H. What I should understand
 
@@ -117,7 +133,7 @@ pnpm exec vitest run tests/integration/watchdog-sql.test.ts tests/integration/wa
 pnpm test
 ```
 
-Expected behavior: the focused SQL cases pass; integrated tests should demonstrate competing processes and eventual durable outcomes under the documented fault model. **Integrated passage and recovery-sample contents are still PENDING in this draft.** Do not treat a list of commands as observed execution.
+Expected behavior: the focused cases pass, including competing processes and eventual durable outcomes under the documented fault model. `test-results/slice-5-recovery-samples.json` records three killed-worker trials. Each job has an abandoned attempt followed by a successful attempt and exactly one effect in the synthetic idempotent sink. Reassignment and completion durations use PostgreSQL timestamps relative to the killed worker's final committed lease expiry. They exclude the remaining TTL between process death and expiry and are not percentiles or a general SLA.
 
 For a manual synthetic Compose run, first complete steps 1–2 of [the source setup](slice-2-smoke.md), preserving an existing source generation and fixed shard count when resuming. Apply current migrations, then provision the watchdog group and a demo login. The `CREATE ROLE` command is a one-time step; do not repeat it if that login already exists.
 
@@ -152,9 +168,8 @@ Recovery should leave a durable `expired` event with the old owner and new epoch
 
 ## J. Current project status
 
-- **Complete and tested:** Slice 4 baseline rerun; the Slice 5 SQL lane and its 24 focused PostgreSQL cases, typecheck and lint.
-- **Implemented, partially tested:** watchdog runtime/configuration/CLI in the integrated build. Final integrated proof is **PENDING**.
-- **Blocked from closeout:** final runtime/process results, actual recovery samples, full regression/build gates and fresh Claude approval are **PENDING**.
+- **Complete and tested:** Slice 4 baseline rerun; Slice 5 SQL recovery, restricted runtime/CLI, process crashes, status reporting, connection recovery, typecheck/lint/build.
+- **Pending closeout:** fresh Claude inspection; integrated full regression passed 221/221.
 - **Deferred:** Prometheus/Grafana/OpenTelemetry integration, comparative throughput/storage benchmarks, retained-xmin experiments, retention deletion and production validation.
 - **No performance claim:** no speedup, jobs/sec, availability percentage or universal recovery SLA is established by this report.
 

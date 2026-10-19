@@ -2,7 +2,7 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 5 adds independently runnable watchdogs for expired ownership and abandoned attempts. Integrated verification and independent review are in progress; see [the Slice 5 report](docs/slice-5.md). Slice 4's 171-test baseline was rerun successfully before this work. Comparative throughput benchmarks remain deferred.**
+**Status: Slice 5 adds independently runnable watchdogs for expired ownership and abandoned attempts. The integrated candidate passed all 221 tests across 19 files and typecheck/lint/build; Codex review is clear and fresh Claude inspection is pending. See [the Slice 5 report](docs/slice-5.md). Comparative throughput benchmarks remain deferred.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 

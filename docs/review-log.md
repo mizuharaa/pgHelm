@@ -1897,3 +1897,21 @@ Authorized fourth fresh inspection completed against review/slice4 at cc7eac8 (p
 ```
 
 Host disposition: S4R4-01 accepted and corrected as documentation-only closeout: describe the earlier renewal suppression as superseded and keep new command rows inside the Markdown table. S4R3-01 is reproduced, repaired and independently accepted at this snapshot. Three repair rounds/four inspection rounds used with explicit extensions; no further loop started. Only README/report/review-log closeout text changes after inspection, not executable code, tests, migrations, dependencies or raw proof. The documentation-only closeout itself was not re-inspected. No deployment, push, comparative benchmark or Slice5 implementation. Local main may fast-forward to this accepted work while preserving its pre-existing package/lock changes; those user edits are outside the tested committed dependency graph.
+
+## Slice 5 independent Codex review at 53b34e5
+
+Baseline: 32b2c05. Codex built in isolated SQL/runtime/host worktrees; reviewers made no edits or test runs. User authorization: "Run it urself then proceed", limited to Slice 5. Ponytail scope: reuse existing coordination and history, no dependency or extra service.
+
+### Standards
+
+Initial review found a material retry gap: installed pg-pool emits code-less `Connection terminated due to connection timeout`. The watchdog treated it as fatal. A real TCP handshake stall reproduced failure; the narrow fix recognizes the installed pg/pg-pool timeout messages, and the same proxy test reconnects to PostgreSQL and observes a successful scan. Final static review at 53b34e5 found no hard documented violation or judgment smell requiring change. It covered runtime/config/CLI, expiry SQL and grants, race/process/cancellation/lost-reply tests. No abstraction or dependency was requested.
+
+The proposed blanket PgQue SELECT prohibition was withdrawn after inspecting pinned upstream PUBLIC ACLs. Those grants include live source-event and retry payloads; the plan and README now disclose them. No global ACL change was made.
+
+### Spec
+
+Initial review found missing executable assertions for page-level pending/exhausted/retry reporting. The added real-PostgreSQL case creates an exhausted head and a due retry, checks bounded counts/age, and proves observation creates no attempt or terminal. The final Spec follow-up found that gap closed, with no residual implementation mismatch or scope creep. Both reviews agree that expiry preserves retry/head/budget state and leaves terminalization with the existing worker transition.
+
+The reviewer also caught an incorrect test barrier: `acquire_lease` uses SKIP LOCKED, so waiting for it to block cannot establish standby readiness. That wait was removed. A short shard lock still freezes the final committed expiry while the actual worker process is terminated. The first test run failed and leaked fixture clients after the incorrect wait exceeded the idle-transaction timeout; its failure evidence is retained. The corrected runtime run passed all 14 cases.
+
+Standards: one material runtime finding repaired, no residual findings. Spec: one reporting-coverage gap and one test-barrier defect repaired, no residual findings. Neither static review establishes measured performance or replaces host execution. Fresh Claude inspection and final full-suite evidence are still required at this entry.

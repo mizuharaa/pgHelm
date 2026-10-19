@@ -1230,3 +1230,45 @@ Codex host/builder; Claude reviewer, observed claude-opus-5-5. Baseline07a1a31. 
 }
 
 Host accepted all five findings; dispositions in C:/Users/Khang/tmp/pghelm-slice3-plan-feedback.md. No implementation started.
+
+
+## Slice 3 plan review 2
+
+Result C:\Users\Khang\tmp\pghelm-slice3-plan-review-2\claudex-fsca9pit\result.json; exit0, REVISE, elapsed69.86s, observed claude-opus-5-5.
+
+{
+  "verdict": "REVISE",
+  "summary": "This revision fixes S3P-02 through S3P-05. S3P-01 is only partly fixed: lease-worker still inherits the admin credential requirement in src/cli.ts (S3P-06 below). S3P-02 (upgrade test): the `through` argument keeps the real vendor install and checksum ledger, and the fixture seeds data with old-schema SQL. S3P-03 (schema integrity): the composite keys hold with MATCH SIMPLE because the CHECK forces current_job_id whenever an active attempt exists. They sit only on immutable tables or on shard's referencing side, so the FOR NO KEY UPDATE / KEY SHARE argument still applies. S3P-04 (event uniqueness): the post-transition-epoch rule is consistent with the Slice 0 state machine. S3P-05 (acquire statuses and polling) is resolved. S3P-01 (worker credentials) is addressed by the shipped role artifact and the WORKER_DATABASE_URL requirement. However, src/cli.ts:15-16 calls readConfig() and builds the admin pool before choosing a command, and readConfig requires DATABASE_URL. Unless the plan says otherwise, the worker process would still need the admin credential in its environment. The startup privilege check also needs a precise scope. I found no new double-ownership or stale-acceptance path.",
+  "findings": [
+    {
+      "id": "S3P-06",
+      "severity": "medium",
+      "path": "docs/slice-3-plan.md (src/cli.ts, src/config.ts)",
+      "evidence": "The plan says lease-worker 'requires explicit WORKER_DATABASE_URL ... it does not fall back to the admin DATABASE_URL'. But main() in src/cli.ts:15-16 always calls readConfig() and then createPool(config.databaseUrl) before choosing a command. readConfig() rejects a missing DATABASE_URL (src/config.ts:15, 22). If lease-worker is added to the existing command list the usual way, it either fails without DATABASE_URL or makes operators put the admin/migration-owner credential into the worker process environment. The admin pool connects lazily and goes unused, but the secret is still present. That reopens the separation S3P-01 was meant to give the only runnable coordination role. Test 9 would still pass, because the test environment supplies both URLs.",
+      "fix": "Handle `lease-worker` before readConfig(). Read only WORKER_DATABASE_URL (validated with validateLocalDatabaseUrl), POOL_MAX and the lease settings, and build only the worker pool. Do not require or read DATABASE_URL for this command. In test 9, spawn the CLI with DATABASE_URL removed from the child environment, and keep a negative case where WORKER_DATABASE_URL is missing."
+    },
+    {
+      "id": "S3P-07",
+      "severity": "low",
+      "path": "docs/slice-3-plan.md (TypeScript and process lifecycle: startup privilege check)",
+      "evidence": "The startup check is described as rejecting 'direct mutation privileges on protected tables or PgQue role membership', but 'protected tables' is never defined. A login that has INSERT on pghelm.job/ingress_event, USAGE on pghelm.ingest_seq, CREATE on schema pghelm, or membership in a role with those rights could pass a check limited to the five coordination tables. Such a login would also break the planned grant set ('no inbox writes, no sequence usage'). infra/worker-role.sql leaves an existing pghelm_worker role untouched, so this check is the only runtime guard against a pre-existing over-privileged role.",
+      "fix": "Define the check exactly. Reject rolsuper. Reject MEMBER (not just USAGE, so NOINHERIT is caught) of pgque_reader, pgque_writer, pgque_admin, or the owner of pghelm objects. Reject any INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER on any table in schema pghelm, including job, ingress_event, source and engine. Reject USAGE/UPDATE on pghelm.ingest_seq and CREATE on schema pghelm. Add negative CLI tests: an admin URL is refused, and a login granted INSERT on pghelm.job is refused."
+    }
+  ],
+  "coverage": [
+    "Re-read the revised docs/slice-3-plan.md in full and checked it against prior findings S3P-01..05.",
+    "Re-checked src/cli.ts:10-21 and src/config.ts:13-32 for how the CLI loads credentials and builds pools.",
+    "Re-checked src/migrate.ts:12-53: the planned `through` option fits the existing vendor/order/checksum logic, and 'already beyond target' is rejected by the applied-file-missing check.",
+    "Re-checked migrations/0002-inbox.sql and the src/dispatcher.ts provisionSource path. Current provisionSource will write shard rows that do not exist at 0002, so the plan's use of old-schema SQL for the seed is required and correct.",
+    "Checked the composite FK design for MATCH SIMPLE behaviour, for RI triggers firing on shard renewals, and for any effect on shard row lock mode (none found).",
+    "Checked that the post-transition-epoch event rule is consistent with the Slice 0 ownership state machine and with UNIQUE(shard_id,epoch,kind)."
+  ],
+  "limitations": [
+    "This is a static plan review. Nothing was run, so PostgreSQL FK/lock and privilege-function behaviour is source and documentation reasoning only.",
+    "infra/worker-role.sql, migrations/0003-leases.sql, src/leases.ts and src/worker.ts do not exist yet. Their contents could not be inspected.",
+    "I did not verify the supplied plan SHA256 against the file on disk.",
+    "I did not re-read files outside those listed in coverage in this round. Earlier-round coverage carries forward."
+  ]
+}
+
+Host accepts S3P-06 and07: explicit early CLI worker branch with no DATABASE_URL reads; exact privilege preflight plus negative CLI tests. No implementation started.

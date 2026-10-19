@@ -1857,3 +1857,43 @@ The injected SQL delay is explicitly labeled a scheduling regression, not throug
 Read-only static review; no tests executed or files edited. The previous reviews missed the dropped-renewal defect, so their clean findings should not be treated as validation of the old scheduler.
 
 Host disposition: no new material findings from either axis. All requested host proof now passes at the exact candidate; this does not replace the fresh Claude review. Main remains824e261 with the original user package/lock changes.
+
+## Slice 4 final independent inspection — round 4
+
+Authorized fourth fresh inspection completed against review/slice4 at cc7eac8 (product/test snapshot e60de06), baseline824e261. Verdict APPROVED. Observed model(s): claude-opus-5-5; CLI 2.1.302 (Claude Code); elapsed 213.83s. CLI-default model/effort. Artifact: C:/Users/Khang/tmp/pghelm-slice4-inspect-4/claudex-opww8k3u/result.json. Inspector used static Read/Glob/Grep only; host executed the171-test full proof and build gates.
+
+### Complete inspector response
+
+```json
+{
+  "verdict": "APPROVED",
+  "summary": "This was a static review of the Slice 4 code at candidate e60de06 (later commits only add proof and documentation), against baseline 824e261. I ran no tests.\n\n**S4R3-01 is fixed in src/execution.ts.**\n- A renewal that falls due during finalization is no longer dropped. The heartbeat now waits for the in-progress finalization to finish (`while (finalization) await finalization`) and then renews straight away. The same loop re-checks for any later finalization before renewing.\n- The heartbeat cannot slip in between finalizations. The check for a running finalization and the assignment of `renewal` happen together in synchronous code. When `finalized()` resolves, the heartbeat's continuation is queued before the main loop's next `startAttempt` gives up control.\n- There is no circular wait. `renewal` holds only the SQL renewal call and always settles. Finalization waits for `renewal`, and the heartbeat waits only for finalization; while it waits it holds no transaction.\n- The finalization flag is always cleared. It is set right before a `try` whose `finally` clears and resolves it. That covers success, a break caused by lease loss or shutdown, a SQL error, and a reconciliation mismatch.\n- No renewal runs after the worker starts stopping. On break or throw, the outer `finally` aborts the heartbeat in synchronous code before its queued continuation runs. So it skips renewal before release or exit.\n- Finalization still waits for any in-flight renewal and re-checks for lease loss before sending acceptance SQL.\n- Delays are bounded. Every finalization step is time-limited (1s lock timeout, 5s statement timeout, 10s transaction timeout, 5s pool-connect timeout), so a waiting heartbeat cannot be held indefinitely. Finalization longer than the lease remains the documented limit.\n\n**SQL in migration 0004 is unchanged and still correct.**\n- Every transition locks the shard row FOR NO KEY UPDATE. It then checks database time, owner, epoch and attempt identity.\n- A job gets at most three durable starts, abandoned starts included. Retries wait 1s and then 2s, and history is never rewritten.\n\n**Other runtime paths are unchanged.** Shutdown finalizes only a handler that succeeded. Reconciliation of lost replies keeps the original error, and the six-function permission check still runs.\n\n**Tests.** The new tests match the plan's acceptance criteria:\n- success and failure with finalization delayed across two renewal deadlines\n- shutdown and backend death while the heartbeat waits\n- a 500-job backlog at the 3:1 TTL ratio, checking that the epoch stays 1 while running and becomes 2 after release\n\nThe only remaining issue is a minor report wording/formatting problem.",
+  "findings": [
+    {
+      "id": "S4R4-01",
+      "severity": "low",
+      "path": "docs/slice-4.md",
+      "evidence": "Section G still says, about the earlier renewal repair, that it 'suppresses new renewals during finalization… see the unresolved finding below'. The next paragraph reports S4R3-01 as repaired, so 'unresolved' is out of date. Section F has the same kind of problem: the heartbeat RED/GREEN, runtime and full-suite rows come after a blank line, so they fall outside the original table. In GitHub-flavored markdown they then render as loose text containing pipe characters rather than table rows. Neither issue affects product behaviour.",
+      "fix": "In Section G, describe the earlier repair as superseded by the S4R3-01 fix and remove 'unresolved'. In Section F, delete the blank line so the heartbeat rows stay inside the existing table."
+    }
+  ],
+  "coverage": [
+    "docs/slice-4-plan.md, including the authorized heartbeat repair extension and its acceptance criteria",
+    "src/execution.ts line by line, focusing on:\n- heartbeat and finalization ordering\n- microtask ordering between `finalized()` and the next `startAttempt`\n- break, throw and finally paths\n- cleanup under shutdown, lease loss, SQL error and reconciliation failure\n- the drain, timeout and shutdown-success logic\n- release conditions",
+    "src/leases.ts transition wrapper and its timeouts, typed APIs and inspectAttempt projection; src/db.ts transaction, rollback and discard handling, plus pool timeouts; src/config.ts worker bounds (renewMs*3 <= ttlMs)",
+    "migrations/0004-execution.sql in full, compared with the renew_lease, release_lease, lock_owned_shard and start_attempt definitions in 0003 (lock, time, owner and epoch checks; retry, exhaustion and abandonment arithmetic)",
+    "src/handlers.ts contract, src/cli.ts worker wiring and safe messages, infra/worker-role.sql grant delta",
+    "tests/integration/execution.test.ts:\n- the new delayed-finalization tests (success, failure, shutdown, backend death)\n- the 500-job backlog test\n- the existing heartbeat-failure, lost-reply, contention, shutdown-drain and crash tests\n\ntests/helpers/execution-child.mjs, execution-cli.test.ts, execution-sql.test.ts and the leases.test.ts delta",
+    "README.md, docs/slice-4.md, docs/review-log.md (round-3 finding and dispositions), docs/evidence/slice-4-commands.json notes and the RED/GREEN records (read for what they claim)"
+  ],
+  "limitations": [
+    "Static review only: I ran no tests, SQL, containers or builds. The 171/171 full run, the 31/31 runtime run, the RED/GREEN pair and the typecheck/lint/build results are the host's records, not something I verified.",
+    "The recorded RED run used earlier test titles ('renews immediately after … crosses heartbeat deadlines'). The final parameterized test that includes shutdown and backend death came afterwards, so the RED proof was not run against the exact final test code. The plan does not require it, but the 500-job backlog test was never shown to fail on the old scheduler.",
+    "My conclusion that no starvation occurs depends on Node's microtask and timer ordering, which I reasoned through but did not observe at runtime.",
+    "I did not read tests/helpers/commit-proxy.js, src/dispatcher.ts, src/migrate.ts or tests/integration/worker.test.ts in full; I looked at them only as callers or fixtures.",
+    "As documented, a database operation or event-loop stall longer than the lease can still cause a legitimate loss of ownership. The fix guarantees only that a due renewal is never dropped."
+  ]
+}
+```
+
+Host disposition: S4R4-01 accepted and corrected as documentation-only closeout: describe the earlier renewal suppression as superseded and keep new command rows inside the Markdown table. S4R3-01 is reproduced, repaired and independently accepted at this snapshot. Three repair rounds/four inspection rounds used with explicit extensions; no further loop started. Only README/report/review-log closeout text changes after inspection, not executable code, tests, migrations, dependencies or raw proof. The documentation-only closeout itself was not re-inspected. No deployment, push, comparative benchmark or Slice5 implementation. Local main may fast-forward to this accepted work while preserving its pre-existing package/lock changes; those user edits are outside the tested committed dependency graph.

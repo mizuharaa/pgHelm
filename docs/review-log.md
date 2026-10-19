@@ -1298,3 +1298,50 @@ Result C:\Users\Khang\tmp\pghelm-slice3-plan-review-3\claudex-lsp46jvs\result.js
 }
 
 Host checked approval against the frozen QA plan; byte-identical plan copied to isolated build/slice3 worktree. Production baseline07a1a31; pre-build code unchanged. Three of five plan rounds used. Implementation authorized by user Continue.
+
+## Slice 3 independent Codex code review
+
+Candidate `9edef53b078b6fba43cf7285e038ccd602d05c4a`; baseline `07a1a3121ea70430ee9775e083846304f508daf4`. Separate read-only reviewer worktrees. Neither reviewer authored implementation or tests. No issue-tracker configuration exists; the approved `docs/slice-3-plan.md` is the direct spec. `/setup-matt-pocock-skills` can add issue-tracker configuration when needed; no tracker is required to interpret this supplied spec. The test-author lane is separate and is not labeled an independent review of its own work; its test commits were `74b868fe7af75d238cb164de38238a7760ccb55e` and `5aa7b8a1887804108617449a8a2406928fe8ded2`, copied into the host candidate.
+
+### Standards — complete reviewer response
+
+**Standards review: 0 documented-standard breaches; 0 warranted smell findings.**
+
+Reviewed clean candidate **`9edef53b078b6fba43cf7285e038ccd602d05c4a`** against **`07a1a3121ea70430ee9775e083846304f508daf4`**, using `AGENTS.md`, Slice 0’s final clarifications and the approved Slice 3 plan.
+
+Coverage included:
+
+- Migration constraints, backfill, SQL transitions, lock order, fresh database-time checks and exact attempt reconciliation.
+- Definer-function search paths, revoked public execution, worker grants and privilege preflight.
+- TypeScript validation, bigint preservation, transaction boundaries, shared timeout helper and dispatch bootstrap.
+- Separate worker credentials, sequential polling, shutdown and sanitized CLI errors.
+- Connected concurrency, rollback, COMMIT-response-loss, privilege, process and migration tests.
+
+The thin API wrappers and explicit SQL follow repository requirements. Shared locking validation and timeout logic remove meaningful duplication; further genericization would obscure the protocol. The limited start/completion schema supports fencing without introducing handlers or retry scheduling.
+
+**Limitations:** static review only; no tests or benchmarks executed by this reviewer. The host’s full regression results and independent Claude inspection remain separate gates. No edits made.
+
+### Spec — complete reviewer response
+
+Spec review: `07a1a31...9edef53b078b6fba43cf7285e038ccd602d05c4a`, in clean detached worktree `C:/Users/Khang/pw/pghelm-slice3-spec-final`.
+
+**Missing/partial requirements:** No substantive implementation requirement found missing. Closeout remains pending: the plan requires “all required real-PG checks passing and independent inspection,” while `docs/slice-3.md` sections F/J explicitly retain provisional verification/status text. Insert observed commands, exits, results and final inspection disposition before declaring Slice 3 complete. This is a reporting gate, not an implementation defect.
+
+**Scope creep:** None found. Minimal start/success/abandonment records are explicitly authorized. The runnable worker only acquires, renews and releases; handlers, retries, watchdogs and cleanup remain deferred.
+
+**Incorrect implementation:** No demonstrated mismatch found. Traced:
+
+- All five SQL transitions, private ownership helper, constraints and role grants.
+- Lock-before-time validation, stale-token rejection, exact-success reconciliation and atomic progress advancement.
+- Both completion/takeover race orders, including completion committed after expiry and stale completion blocked behind uncommitted takeover.
+- Same-epoch competing starts, rollback/backend death and actual lost-COMMIT response tests.
+- Dispatch compatibility following real lease updates, plus reverse FK-lock compatibility.
+- Real migration upgrade preserving jobs, receipts, cursor and prior ledger; fresh-engine shard bootstrap.
+- Restricted CLI branching before admin configuration, missing credentials/admin privileges/inbox-write rejection, process takeover and labeled Windows shutdown simulation.
+- Shared timer extraction, TypeScript wrappers and callers, configuration, migration changes and slice report.
+
+Limits: static source/test review only; I did not execute PostgreSQL, tests or the CLI, independently validate runtime outcomes, or inspect every unchanged upstream/dispatcher path. The host’s ongoing suite and fresh Claude inspection remain necessary evidence.
+
+### Host disposition
+
+Standards: zero findings. Spec: zero implementation findings, one expected closeout gate. Preserve actual proof and final inspection before marking complete. No product changes requested by either reviewer. Codex host authored product and process/upgrade/config tests; the separate Codex test lane authored lease SQL tests. Claude authored no implementation.

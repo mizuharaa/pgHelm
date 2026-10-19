@@ -59,7 +59,20 @@ No dependency changes. Unrelated main package edits remain excluded.
 
 ## F. Tests actually executed
 
-Verification is in progress. Final command results, candidate commit and test counts will be inserted after the full run. Do not treat this draft as a completed slice or a benchmark.
+Implementation candidate: `9edef53b078b6fba43cf7285e038ccd602d05c4a`, tested in the isolated build worktree with the committed lockfile. [Raw command output](evidence/slice-3-commands.json) and [all test results](evidence/slice-3-tests.json) are retained. No result below is a throughput benchmark.
+
+| Command | Observed result | Property |
+|---|---|---|
+| `pnpm install --frozen-lockfile` | Exit 0 | Committed dependency graph installed without manifest changes. |
+| `pnpm typecheck` | Exit 0, no diagnostics | TypeScript validation. |
+| `pnpm lint` | Exit 0, no diagnostics | Repository lint rules. |
+| `pnpm build` | Exit 0 | Production TypeScript compiles. |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-3.json` | Exit 0; **120/120 tests, 12/12 files; zero failed or skipped**; Vitest duration 199.92s | Existing Slice 1/2 regressions plus real-PG lease, role, upgrade and CLI checks. |
+| `git diff --check 07a1a31 HEAD` | Exit 0, no output | Candidate diff whitespace check. |
+
+The full run includes 21 SQL lease cases, five worker/process/API cases, 12 migration cases and the prior dispatch/visibility/failure checks. Typecheck/lint/build preceded the final added takeover-race test; that test separately passed the test agent's typecheck/lint and then executed in the host's full run. No product changed between those checks.
+
+Focused development runs observed expected RED failures for the missing lease function, missing worker configuration reader and absent migration-target validation. A first upgrade fixture failed with SQLSTATE `42P08` because one parameter was inferred as both UUID and text; explicit casts fixed the fixture, and its rerun and full suite passed. Worker-test TypeScript annotations were corrected after a typecheck failure. The first config RED recorder also hit a Windows text-decoding error; later records explicitly use UTF-8. These failures are not presented as successful checks. Focused final runs passed 21 lease tests and five worker tests; full evidence above is the authoritative regression result.
 
 ## G. Failure audit and limits
 
@@ -118,7 +131,9 @@ Expect acquired then renewal logs. Run the same command in another similarly con
 
 ## J. Current status
 
-- Implementation and focused tests: in progress; final verification and independent code inspection pending.
+- Complete and tested: Slice 3 implementation and full 120-test regression on disposable PostgreSQL; typecheck, lint and build pass.
+- Independent Codex Standards review: zero findings. Spec review: no implementation defects; final evidence/inspection closeout required. Both were static reviews, not test execution.
+- Pending: fresh Claude final inspection and report closeout. Do not treat the slice as approved until that gate is recorded.
 - Deferred: handlers, retries, watchdog, telemetry dashboards, retention and comparative benchmarks.
 
 ## K. Next slice proposal

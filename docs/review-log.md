@@ -1272,3 +1272,29 @@ Result C:\Users\Khang\tmp\pghelm-slice3-plan-review-2\claudex-fsca9pit\result.js
 }
 
 Host accepts S3P-06 and07: explicit early CLI worker branch with no DATABASE_URL reads; exact privilege preflight plus negative CLI tests. No implementation started.
+
+
+## Slice 3 plan review 3
+
+Result C:\Users\Khang\tmp\pghelm-slice3-plan-review-3\claudex-lsp46jvs\result.json; exit0, APPROVED, elapsed23.18s, observed claude-opus-5-5. Approved plan hash c72dabd8ddb9c2482043cea3584d60c957041c3bd1fa46d2f457e7c8f316358e. Full response:
+
+{
+  "verdict": "APPROVED",
+  "summary": "This revision fixes S3P-06 and S3P-07 without breaking the earlier fixes for S3P-01 through S3P-05. S3P-06 is resolved: lease-worker now branches before readConfig() and before the admin pool is built (src/cli.ts:15-16). A separate readWorkerConfig reads only WORKER_DATABASE_URL, POOL_MAX and the lease settings, and never reads, requires or falls back to DATABASE_URL. The CLI tests remove DATABASE_URL from the child environment and include a missing-WORKER_DATABASE_URL rejection. S3P-07 is resolved because the startup check now has an exact scope. It rejects superusers. It rejects MEMBER of the PgQue roles or of any pghelm object owner, which catches NOINHERIT membership and the owner login itself, since a role is a member of itself. It rejects INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER on every pghelm table, including engine, source, job and ingress_event, USAGE/UPDATE on pghelm sequences, and CREATE on schema pghelm. Negative tests cover an admin URL and a login given job INSERT. The trust-scope exclusion is stated explicitly, which matches the assumptions ledger. Earlier rounds found no double-ownership or stale-acceptance path, and the narrow edits introduce none. I found no remaining material defect in the plan. This is a plan approval only: nothing has been implemented or run.",
+  "findings": [],
+  "coverage": [
+    "Re-read the revised docs/slice-3-plan.md in full and checked the S3P-06 and S3P-07 changes against the earlier evidence.",
+    "Re-checked src/cli.ts:10-21: the early branch must run before readConfig() and createPool(). The plan also says signal handling comes from the existing CLI.",
+    "Re-checked src/config.ts:3-32: validateLocalDatabaseUrl can be reused for WORKER_DATABASE_URL, and readConfig's required DATABASE_URL is no longer on the worker path.",
+    "Checked that the listed startup checks are expressible with catalog functions a restricted login can call: rolsuper, pg_has_role with MEMBER, has_table_privilege, has_sequence_privilege and has_schema_privilege over pghelm objects.",
+    "Confirmed that the S3P-01..05 fixes (role artifact, migrate `through`, composite immutable FKs, per-epoch event uniqueness, discriminated acquire statuses and the unavailable-shard polling rule) are unchanged."
+  ],
+  "limitations": [
+    "This is a static plan review. No SQL, TypeScript or tests exist for Slice 3 yet, and nothing was run. This approval does not claim anything works at runtime.",
+    "infra/worker-role.sql, migrations/0003-leases.sql, src/leases.ts, src/worker.ts and the planned tests could not be inspected because they do not exist yet. Their final contents need the planned final inspection.",
+    "I did not verify the supplied plan SHA256 against the file on disk.",
+    "This round did not re-read files beyond those listed in coverage. Earlier-round coverage carries forward."
+  ]
+}
+
+Host checked approval against the frozen QA plan; byte-identical plan copied to isolated build/slice3 worktree. Production baseline07a1a31; pre-build code unchanged. Three of five plan rounds used. Implementation authorized by user Continue.

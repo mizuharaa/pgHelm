@@ -70,6 +70,7 @@ export async function requireWorkerPrivileges(pool: Pool): Promise<void> {
     OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='pghelm'
       AND (pg_has_role(current_user,c.relowner,'MEMBER')
         OR CASE WHEN c.relkind IN ('r','p') THEN has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+          OR has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
           WHEN c.relkind='S' THEN has_sequence_privilege(current_user,c.oid,'USAGE,UPDATE') ELSE false END))
     OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='pghelm'
       AND pg_has_role(current_user,p.proowner,'MEMBER')) AS unsafe`);

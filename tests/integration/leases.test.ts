@@ -135,11 +135,22 @@ describe.sequential('Slice 3 real PostgreSQL ownership and fencing', () => {
     const shard = nextShard++, owner = randomUUID();
     const jobs = await publish(shard, 2);
     await call(pool, 'acquire_lease', [shard, owner, 5000]);
+    const beforeStart = await state(shard);
+    await expect(call(pool, 'start_attempt', [shard, owner, '2', randomUUID()]))
+      .rejects.toMatchObject({ code: 'P0001', message: 'LEASE_NOT_CURRENT' });
+    expect(await state(shard)).toEqual(beforeStart);
+    expect((await pool.query('SELECT 1 FROM pghelm.attempt WHERE shard_id=$1', [shard])).rowCount).toBe(0);
     const tokens = [randomUUID(), randomUUID()];
     const starts = await Promise.allSettled(tokens.map(token => call(pool, 'start_attempt', [shard, owner, '1', token])));
     expect(starts.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     expect(starts.find(result => result.status === 'rejected')).toMatchObject({ reason: { code: 'P0001', message: 'ATTEMPT_ACTIVE' } });
     const active = (await state(shard)).active_attempt_id as string;
+    const beforeComplete = await state(shard);
+    await expect(call(pool, 'complete_attempt', [shard, owner, '2', active]))
+      .rejects.toMatchObject({ code: 'P0001', message: 'LEASE_NOT_CURRENT' });
+    expect(await state(shard)).toEqual(beforeComplete);
+    expect((await pool.query('SELECT 1 FROM pghelm.attempt_outcome WHERE attempt_id=$1', [active])).rowCount).toBe(0);
+    await noTerminal(jobs[0]!);
     expect(await call(pool, 'start_attempt', [shard, owner, '1', active])).toMatchObject({ status: 'already_started', jobId: jobs[0] });
     await expect(call(pool, 'release_lease', [shard, owner, '1'])).rejects.toMatchObject({ message: 'ATTEMPT_ACTIVE' });
     await expect(call(pool, 'complete_attempt', [shard, owner, '1', randomUUID()])).rejects.toMatchObject({ message: 'ATTEMPT_MISMATCH' });
@@ -245,14 +256,17 @@ describe.sequential('Slice 3 real PostgreSQL ownership and fencing', () => {
     } finally { await held.query('ROLLBACK'); held.release(); }
   });
 
-  it.each(['acquire_lease', 'renew_lease'] as const)('actual %s UPDATE permits concurrent dispatcher FK validation', async name => {
-    const shard = nextShard++, owner = randomUUID();
-    if (name === 'renew_lease') await call(pool, 'acquire_lease', [shard, owner, 5000]);
+  it.each(['acquire_lease', 'renew_lease', 'start_attempt', 'complete_attempt'] as const)('actual %s UPDATE permits concurrent dispatcher FK validation', async name => {
+    const shard = nextShard++, owner = randomUUID(), token = randomUUID();
+    if (name !== 'acquire_lease') await call(pool, 'acquire_lease', [shard, owner, 5000]);
+    if (name === 'start_attempt' || name === 'complete_attempt') await publish(shard);
+    if (name === 'complete_attempt') await call(pool, 'start_attempt', [shard, owner, '1', token]);
     const jobs = await publish(shard, 1, false);
     const held = await pool.connect();
     try {
       await held.query('BEGIN');
-      await call(held, name, name === 'acquire_lease' ? [shard, owner, 5000] : [shard, owner, '1', 5000]);
+      await call(held, name, name === 'acquire_lease' ? [shard, owner, 5000]
+        : [shard, owner, '1', name === 'renew_lease' ? 5000 : token]);
       expect(await dispatchOnce(pool, config)).toMatchObject({ status: 'committed', accepted: 1 });
       expect((await pool.query('SELECT shard_id FROM pghelm.job WHERE job_id=$1', [jobs[0]])).rows[0]?.shard_id).toBe(shard);
       await held.query('COMMIT');
@@ -328,7 +342,29 @@ describe.sequential('Slice 3 real PostgreSQL ownership and fencing', () => {
     } finally { await client.end(); await proxy.close(); }
   });
 
-  it('rejects invalid inputs and isolation; preserves bigint epochs and rolls back overflow', async () => {
+  it.each(['REPEATABLE READ', 'SERIALIZABLE'])('rejects %s for all five public transitions without changing active work', async isolation => {
+    const shard = nextShard++, owner = randomUUID(), token = randomUUID();
+    const [job] = await publish(shard);
+    await call(pool, 'acquire_lease', [shard, owner, 5000]);
+    await call(pool, 'start_attempt', [shard, owner, '1', token]);
+    const before = await state(shard);
+    const client = await pool.connect();
+    try {
+      for (const name of Object.keys(signatures) as Transition[]) {
+        await client.query(`BEGIN ISOLATION LEVEL ${isolation}`);
+        const args = name === 'acquire_lease' ? [shard, owner, 5000]
+          : name === 'renew_lease' ? [shard, owner, '1', 5000]
+            : name === 'release_lease' ? [shard, owner, '1'] : [shard, owner, '1', token];
+        await expect(call(client, name, args)).rejects.toMatchObject({ code: '25001' });
+        await client.query('ROLLBACK');
+        expect(await state(shard)).toEqual(before);
+      }
+      expect((await pool.query('SELECT 1 FROM pghelm.attempt_outcome WHERE attempt_id=$1', [token])).rowCount).toBe(0);
+      await noTerminal(job!);
+    } finally { await client.query('ROLLBACK'); client.release(); }
+  });
+
+  it('rejects invalid inputs; preserves bigint epochs and rolls back overflow', async () => {
     const shard = nextShard++, owner = randomUUID();
     for (const args of [[null, owner, 5000], [shard, null, 5000], [shard, owner, null], [shard, owner, 99], [shard, owner, 60001], [-1, owner, 5000]])
       await expect(call(pool, 'acquire_lease', args)).rejects.toMatchObject({ code: '22023' });
@@ -338,23 +374,15 @@ describe.sequential('Slice 3 real PostgreSQL ownership and fencing', () => {
       ['release_lease', [shard, owner, '0']], ['start_attempt', [shard, owner, '1', null]],
       ['complete_attempt', [shard, owner, '1', null]],
     ] as [Transition, unknown[]][]) await expect(call(pool, name, args)).rejects.toMatchObject({ code: '22023' });
-    const client = await pool.connect();
-    try {
-      for (const isolation of ['REPEATABLE READ', 'SERIALIZABLE']) {
-        await client.query(`BEGIN ISOLATION LEVEL ${isolation}`);
-        await expect(call(client, 'acquire_lease', [shard, owner, 5000])).rejects.toMatchObject({ code: '25001' });
-        await client.query('ROLLBACK');
-      }
-      await pool.query("UPDATE pghelm.shard SET epoch='9007199254740992' WHERE shard_id=$1", [shard]);
-      expect(await call(pool, 'acquire_lease', [shard, owner, 5000])).toMatchObject({ epoch: '9007199254740993' });
-      await call(pool, 'release_lease', [shard, owner, '9007199254740993']);
-      await pool.query("UPDATE pghelm.shard SET epoch='9223372036854775807' WHERE shard_id=$1", [shard]);
-      const before = await state(shard);
-      const history = (await pool.query('SELECT * FROM pghelm.coordination_event WHERE shard_id=$1 ORDER BY event_id', [shard])).rows;
-      await expect(call(pool, 'acquire_lease', [shard, owner, 5000])).rejects.toMatchObject({ code: '22003' });
-      expect(await state(shard)).toEqual(before);
-      expect((await pool.query('SELECT * FROM pghelm.coordination_event WHERE shard_id=$1 ORDER BY event_id', [shard])).rows).toEqual(history);
-    } finally { await client.query('ROLLBACK'); client.release(); }
+    await pool.query("UPDATE pghelm.shard SET epoch='9007199254740992' WHERE shard_id=$1", [shard]);
+    expect(await call(pool, 'acquire_lease', [shard, owner, 5000])).toMatchObject({ epoch: '9007199254740993' });
+    await call(pool, 'release_lease', [shard, owner, '9007199254740993']);
+    await pool.query("UPDATE pghelm.shard SET epoch='9223372036854775807' WHERE shard_id=$1", [shard]);
+    const before = await state(shard);
+    const history = (await pool.query('SELECT * FROM pghelm.coordination_event WHERE shard_id=$1 ORDER BY event_id', [shard])).rows;
+    await expect(call(pool, 'acquire_lease', [shard, owner, 5000])).rejects.toMatchObject({ code: '22003' });
+    expect(await state(shard)).toEqual(before);
+    expect((await pool.query('SELECT * FROM pghelm.coordination_event WHERE shard_id=$1 ORDER BY event_id', [shard])).rows).toEqual(history);
   });
 
   it('uses exact worker grants with an actual restricted login and rejects raw access and search-path spoofing', async () => {

@@ -1345,3 +1345,75 @@ Limits: static source/test review only; I did not execute PostgreSQL, tests or t
 ### Host disposition
 
 Standards: zero findings. Spec: zero implementation findings, one expected closeout gate. Preserve actual proof and final inspection before marking complete. No product changes requested by either reviewer. Codex host authored product and process/upgrade/config tests; the separate Codex test lane authored lease SQL tests. Claude authored no implementation.
+
+## Slice 3 Claude final inspection — round 1
+
+Candidate `f25454a` (product `9edef53`), baseline `07a1a31`; artifact `C:/Users/Khang/tmp/pghelm-slice3-inspect-1/claudex-ea6gh0p9/result.json`. Completed in 219.71s. Requested model/effort: CLI defaults; observed models: claude-opus-5-5. Verdict REVISE. Static review only.
+
+Complete response:
+
+```json
+{
+  "verdict": "REVISE",
+  "summary": "I found no path to double valid ownership or a stale accepted completion. All five transitions lock the immutable shard ID and only then sample clock_timestamp(). Takeover abandons the old attempt and bumps the epoch in the same transaction. Completion re-checks the lease under the lock right before its writes. The already_started and already_completed paths only report existing durable records; they never authorize a new start or completion. The composite foreign keys enforce matching job/attempt/shard and that a terminal record points to a success outcome. Schema keys stay off the mutable shard columns, so dispatch inserts can still take KEY SHARE locks on a shard while a lease update holds FOR NO KEY UPDATE. The lease-worker command branches before any admin configuration is read.\n\nOne medium spec-fidelity defect remains. The startup privilege check uses has_table_privilege, which ignores column-level grants, so a login with column-level UPDATE on pghelm.shard passes the check and can rewrite ownership directly. There are also three low gaps: the role artifact omits plpgsql language usage for hardened deployments, the recorded proof evidence is incomplete, and a few test-matrix items are only partly covered.",
+  "findings": [
+    {
+      "id": "S3F-01",
+      "severity": "medium",
+      "path": "src/leases.ts (requireWorkerPrivileges)",
+      "evidence": "The plan requires rejecting any 'effective INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER privilege on any table in pghelm'. The check calls has_table_privilege(current_user, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'). In PostgreSQL that function counts only table-level grants; column-level grants are counted only by has_any_column_privilege. Failure scenario: an admin runs `GRANT UPDATE (owner, epoch, expires_at) ON pghelm.shard TO worker_login`, or `GRANT INSERT (job_id, shard_id, attempt_id, kind, accepted_at) ON pghelm.terminal`. The preflight returns unsafe=false and lease-worker starts. Because pghelm_worker already has SELECT on shard, that login can run `UPDATE pghelm.shard SET owner=..., epoch=..., expires_at=...` directly. That bypasses the definer-function fencing and breaks invariant 3. infra/worker-role.sql leaves an existing pghelm_worker role untouched, so this preflight is the only runtime guard. worker.test.ts tests only a table-level `GRANT INSERT ON pghelm.job`.",
+      "fix": "For relkind r/p, also reject `has_any_column_privilege(current_user, c.oid, 'INSERT,UPDATE,REFERENCES')`. Keep has_table_privilege for DELETE/TRUNCATE/TRIGGER, which have no column form. Add a negative CLI test that grants a column-level UPDATE on pghelm.shard(owner) to worker_login and expects WORKER_PRIVILEGES_TOO_BROAD."
+    },
+    {
+      "id": "S3F-02",
+      "severity": "low",
+      "path": "infra/worker-role.sql; src/leases.ts transition(); docs/slice-3.md",
+      "evidence": "Every TypeScript transition calls boundTransactionTime(), which runs a plpgsql DO block. docs/slice-2.md:140-146 records that this timer guard requires USAGE ON LANGUAGE plpgsql, and grants it explicitly for hardened deployments where PUBLIC language privileges are revoked. The shipped worker artifact grants only schema USAGE, SELECT on five tables and EXECUTE on five functions. On a hardened deployment every acquire/renew/release would fail before calling the SQL function. The artifact is described as the exact grant set but is incomplete for that case, and docs/slice-3.md does not mention the dependency.",
+      "fix": "Add `GRANT USAGE ON LANGUAGE plpgsql TO pghelm_worker` to the artifact with the same comment as Slice 2. Alternatively, document that the artifact relies on default PUBLIC language privileges and that a PUBLIC-revoked variant was not tested."
+    },
+    {
+      "id": "S3F-03",
+      "severity": "low",
+      "path": "docs/evidence/slice-3-commands.json; docs/slice-3.md section F",
+      "evidence": "The plan's exact proof list includes a focused `pnpm exec vitest run tests/integration/leases.test.ts tests/integration/worker.test.ts --reporter=verbose` and says 'Save observed exits/raw output'. The commands JSON contains install, typecheck, lint, build, the full test run and diff --check, but no focused run. Section F only states that focused final runs passed. The evidence note also says host typecheck and lint ran before the final takeover-race test was added. So the recorded host typecheck/lint (startedAt 1792386959/…964) do not cover the committed tests/integration/leases.test.ts at 9edef53. Vitest and the worker test's tsconfig.build.json compile do not type-check test files.",
+      "fix": "Rerun `pnpm typecheck` and `pnpm lint` on 9edef53 (no full rerun is needed, since product code is unchanged). Record the focused vitest command with its exit and raw output in slice-3-commands.json, or explicitly record why it was omitted."
+    },
+    {
+      "id": "S3F-04",
+      "severity": "low",
+      "path": "tests/integration/leases.test.ts",
+      "evidence": "Some planned checks are only partly covered. (a) Plan item 8 requires unsupported isolation to be rejected for transition calls. The test exercises REPEATABLE READ and SERIALIZABLE only through acquire_lease. The separate isolation checks in lock_owned_shard (renew/release/start) and complete_attempt are not exercised. (b) Plan item 6 requires KEY SHARE compatibility after a real coordination UPDATE. Only acquire_lease and renew_lease are held open while dispatch commits. start_attempt and complete_attempt also UPDATE shard and add FK-checked attempt/outcome/terminal rows, but they are not tested. (c) Plan item 4's 'wrong epoch' rejection is not asserted; only a wrong owner and a wrong token are. Source review suggests all three behave correctly, but the evidence does not demonstrate it.",
+      "fix": "Add an isolation-loop case per transition. Extend the held-transaction dispatch test to start_attempt and complete_attempt. Add a complete/start call with a stale epoch value (for example epoch '2' while the shard is at 1, or an older epoch) and assert LEASE_NOT_CURRENT."
+    }
+  ],
+  "coverage": [
+    "docs/slice-3-plan.md (supplied text), checked against every changed file in the tracked diff",
+    "migrations/0003-leases.sql: tables, CHECKs, composite FKs, backfill order, all five SECURITY DEFINER transitions and the lock_owned_shard helper; traced lock-then-fresh-time ordering, abandonment/epoch atomicity, reconciliation paths, overflow behaviour and positional INSERT column order",
+    "migrations/0002-inbox.sql: engine unique key for the shard FK, ingest_seq serialization, the job_shard_order index used by the head seek",
+    "src/db.ts: transaction() commit/rollback semantics, createPool timeouts, extracted boundTransactionTime compared with the original dispatcher block",
+    "src/cli.ts: lease-worker branch before readConfig/admin pool, signal handling, safe-message list and exit code",
+    "src/config.ts: readWorkerConfig, validateLocalDatabaseUrl reuse, renew <= TTL/3 refine",
+    "src/leases.ts: Zod validation, bigint epoch as string, transition timeouts, inspectAttempt, privilege preflight SQL",
+    "src/worker.ts: loop, abort-aware sleep, error escape and release on shutdown",
+    "src/dispatcher.ts provisionSource shard bootstrap; src/migrate.ts `through` handling",
+    "infra/worker-role.sql; docs/slice-2.md restricted-role recipe (plpgsql dependency); grep of all GRANT/CREATE ROLE sites",
+    "tests/integration/leases.test.ts, worker.test.ts, migrations.test.ts diff, tests/unit/config.test.ts, compared with plan verification items 1-9",
+    "docs/slice-0.md: invariants, state machine, coordination_event spec; docs/slice-3.md; docs/evidence JSON; package.json scripts"
+  ],
+  "limitations": [
+    "Static review only. I did not run SQL, tests, the CLI or containers. The PostgreSQL lock, RI and privilege-function behaviour I describe, including that has_table_privilege ignores column grants, comes from source and PostgreSQL documentation.",
+    "I did not verify the plan, manifest or diff SHA256 values against files on disk.",
+    "I read only the relevant parts of docs/review-log.md and docs/slice-0.md (grep hits plus the supplied diff). I did not review src/ticker.ts, src/smoke.ts, vendor/pgque/pgque.sql or the unchanged dispatcher test suites line by line.",
+    "Test pass counts come from the recorded evidence JSON, not from my own execution."
+  ]
+}
+```
+
+### Host dispositions — repair round 1
+
+- S3F-01 accepted. Added a reproducing real-login test: table UPDATE privilege false, column UPDATE privilege true; old preflight wrongly resolved instead of rejecting. The repaired shared preflight also checks `has_any_column_privilege` for INSERT/UPDATE/REFERENCES. The actual CLI must exit with WORKER_PRIVILEGES_TOO_BROAD without acquiring. This is a configuration guard, not protection from an administrator changing grants during execution.
+- S3F-02 accepted. A reproducing test revoked PUBLIC language usage and the old artifact failed SQLSTATE 42501 at the timer DO block. Grant PL/pgSQL usage explicitly in the exact role artifact; rerun with PUBLIC usage revoked. No migration-function or timeout algorithm changes.
+- S3F-03 accepted. The earlier agent type/lint and separate focused executions were accurately labeled but not a complete host proof record. Rerun host typecheck/lint/build and the exact combined focused command on the repair candidate; record them and a fresh full regression run. The old full 120-test pass remains historical evidence, not proof of later edits.
+- S3F-04 accepted. Extend existing SQL cases for unsupported isolation through every public function, real held start/completion UPDATEs with concurrent dispatch, and correct-owner/wrong-epoch rejection without durable mutations. No SQL transition changes were needed.
+
+The first attempted RED invocation used an unescaped regex pipe through pnpm.cmd and did not execute tests; it was replaced by separate `-t column-level` and `-t language` commands. Both then failed for the expected defects before repair. Raw RED records: C:/Users/Khang/tmp/pghelm-slice3-privilege-red.json and C:/Users/Khang/tmp/pghelm-slice3-language-red.json. The test-author lane owns only leases.test.ts; the host owns privilege fixes and worker.test.ts. No architectural scope change; approved plan bytes remain unchanged. No handler/retry/watchdog additions.

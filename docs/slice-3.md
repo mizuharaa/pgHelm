@@ -57,6 +57,8 @@ All history is retained. There is no cleanup, partition maintenance or storage-s
 
 No dependency changes. Unrelated main package edits remain excluded.
 
+The worker role explicitly grants PL/pgSQL language usage for the shared transaction-timer `DO` block, including databases where PUBLIC's language usage is revoked. Startup checks reject both table-level and column-level write privileges. These are distinct checks in [PostgreSQL's privilege API](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-INFO-ACCESS-TABLE); [`DO` requires language usage](https://www.postgresql.org/docs/17/sql-do.html).
+
 ## F. Tests actually executed
 
 Implementation candidate: `9edef53b078b6fba43cf7285e038ccd602d05c4a`, tested in the isolated build worktree with the committed lockfile. [Raw command output](evidence/slice-3-commands.json) and [all test results](evidence/slice-3-tests.json) are retained. No result below is a throughput benchmark.

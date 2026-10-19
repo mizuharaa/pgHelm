@@ -9,7 +9,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createPool } from '../../src/db.js';
 import { migrate } from '../../src/migrate.js';
 import { provisionSource, publishDemo, dispatchOnce } from '../../src/dispatcher.js';
-import { acquireLease, renewLease, releaseLease, startAttempt, completeAttempt, inspectAttempt } from '../../src/leases.js';
+import { acquireLease, renewLease, releaseLease, startAttempt, completeAttempt, inspectAttempt, requireWorkerPrivileges } from '../../src/leases.js';
 
 const root = resolve(import.meta.dirname, '../..');
 let container: StartedPostgreSqlContainer | undefined;
@@ -116,6 +116,30 @@ it('refuses a worker login that acquires inbox INSERT privileges', async () => {
     const env: NodeJS.ProcessEnv = { ...process.env, WORKER_DATABASE_URL: workerUrl }; delete env.DATABASE_URL;
     await expect(finiteCli(env)).rejects.toMatchObject({ code: 1, stdout: expect.stringContaining('WORKER_PRIVILEGES_TOO_BROAD') });
   } finally { await admin.query('REVOKE INSERT ON pghelm.job FROM worker_login'); }
+});
+
+it('rejects column-level ownership writes in both preflight and the actual CLI', async () => {
+  await admin.query('GRANT UPDATE (owner) ON pghelm.shard TO worker_login');
+  try {
+    expect((await worker.query(`SELECT has_table_privilege(current_user,'pghelm.shard','UPDATE') AS table_write,
+      has_any_column_privilege(current_user,'pghelm.shard','UPDATE') AS column_write`)).rows)
+      .toEqual([{ table_write: false, column_write: true }]);
+    await expect(requireWorkerPrivileges(worker)).rejects.toThrow('WORKER_PRIVILEGES_TOO_BROAD');
+    const env: NodeJS.ProcessEnv = { ...process.env, WORKER_DATABASE_URL: workerUrl }; delete env.DATABASE_URL;
+    await expect(finiteCli(env)).rejects.toMatchObject({ code: 1,
+      stdout: expect.stringContaining('WORKER_PRIVILEGES_TOO_BROAD') });
+    expect((await admin.query('SELECT epoch::text FROM pghelm.shard WHERE shard_id=2')).rows).toEqual([{ epoch: '0' }]);
+  } finally { await admin.query('REVOKE UPDATE (owner) ON pghelm.shard FROM worker_login'); }
+});
+
+it('runs the timer guard with PUBLIC language usage revoked', async () => {
+  await admin.query('REVOKE USAGE ON LANGUAGE plpgsql FROM PUBLIC');
+  try {
+    const lease = await acquireLease(worker, 3, randomUUID(), 5000);
+    expect(lease.status).toBe('acquired');
+    if (lease.status === 'unavailable') throw new Error('Fixture shard unexpectedly held');
+    await releaseLease(worker, lease);
+  } finally { await admin.query('GRANT USAGE ON LANGUAGE plpgsql TO PUBLIC'); }
 });
 
 it('exercises committed TypeScript start/completion seams without running a handler', async () => {

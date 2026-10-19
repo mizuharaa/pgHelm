@@ -1,0 +1,814 @@
+{
+  "uid": "pghelm-overview",
+  "title": "pgHelm local operations",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "tags": [
+    "pghelm",
+    "local"
+  ],
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "links": [
+    {
+      "title": "Jaeger trace search",
+      "type": "link",
+      "url": "http://127.0.0.1:16686",
+      "targetBlank": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Observed process throughput",
+      "description": "Acknowledged process observations since restart. Lost COMMIT replies can undercount; reconcile durable records.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (event) (rate(pghelm_events_total{event=~\"jobs_dispatched|completed\"}[$__rate_interval]))",
+          "legendFormat": "{{event}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Durable successful completions / second",
+      "description": "Estimated 1-minute change in retained successful terminal rows. No retention in v1; future retention/reset invalidates this rate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "clamp_min(delta(pghelm_terminal_jobs{outcome=\"success\"}[1m]),0)/60",
+          "legendFormat": "durable success"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Handler and dispatch p95",
+      "description": "Recent process duration histogram. Handler timing ends when application logic settles, separately from durable completion.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le,stage) (rate(pghelm_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{stage}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Retained durable latency p95",
+      "description": "Entire retained-history distributions, not a recent window. Enqueue starts at DB event insertion, not producer COMMIT. Empty histories have no percentile.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by(le)(pghelm_enqueue_to_dispatch_seconds_bucket))",
+          "legendFormat": "enqueue to dispatch"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by(le)(pghelm_dispatch_to_start_seconds_bucket))",
+          "legendFormat": "dispatch to first start"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.95, sum by(le)(pghelm_enqueue_to_start_seconds_bucket))",
+          "legendFormat": "enqueue to first start"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Pending jobs and active leases",
+      "description": "Current database snapshot. Missing data means unavailable observation, not an empty queue.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_pending_jobs",
+          "legendFormat": "pending jobs"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_active_leases",
+          "legendFormat": "active leases"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Backlog and PgQue age",
+      "description": "Oldest pending age and maximum source ticker/consumer lag; these show where progress stopped.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_oldest_pending_age_seconds",
+          "legendFormat": "oldest pending"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_pgque_ticker_age_seconds",
+          "legendFormat": "ticker age"
+        },
+        {
+          "refId": "C",
+          "expr": "pghelm_pgque_consumer_lag_seconds",
+          "legendFormat": "consumer lag"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Retained retries, failures and quarantine",
+      "description": "Durable retained-history counts. Failure outcomes include retryable attempts; terminal failure is separate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_retry_attempts",
+          "legendFormat": "retry starts"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_terminal_jobs{outcome=\"failure\"}",
+          "legendFormat": "terminal failures"
+        },
+        {
+          "refId": "C",
+          "expr": "pghelm_quarantined_events",
+          "legendFormat": "quarantined events"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Recovery and execution errors / second",
+      "description": "Observed process events; audit tables remain authoritative. Export failures do not roll back execution.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(event)(rate(pghelm_events_total{event=~\"watchdog_recovered|renewal_failed|stale_completion_rejected|trace_export_failed|watchdog_observation_failed\"}[$__rate_interval]))",
+          "legendFormat": "{{event}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Worker concurrency",
+      "description": "Configured process cap and current active handlers. A stalled external call can outlive lease ownership.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_runtime{role=\"worker\"}",
+          "legendFormat": "{{metric}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Database connections and pool bounds",
+      "description": "Native pool values per process plus database-wide connections and waiting sessions.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_pool_connections",
+          "legendFormat": "{{role}} {{state}}"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_database_connections",
+          "legendFormat": "database connections"
+        },
+        {
+          "refId": "C",
+          "expr": "pghelm_database_lock_waits",
+          "legendFormat": "database lock waits"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Heap and indexes by storage group",
+      "description": "Heap measure uses pg_table_size including TOAST/auxiliary storage; indexes are separate. PgQue is not total engine storage.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_database_heap_bytes",
+          "legendFormat": "{{group}} heap"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_database_index_bytes",
+          "legendFormat": "{{group}} indexes"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Dead tuple estimates",
+      "description": "PostgreSQL statistics estimates, not exact physical bloat. Coordination updates still incur MVCC churn.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_database_dead_tuples",
+          "legendFormat": "{{group}}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Cluster WAL generation",
+      "description": "Cluster-wide resettable cumulative gauge; derivative estimates bytes/sec. Stats resets and other databases affect this series.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "clamp_min(deriv(pghelm_database_wal_bytes[1m]),0)",
+          "legendFormat": "cluster WAL bytes/sec"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Transaction ID maintenance pressure",
+      "description": "Maximum relation ages per group. Rising ages require vacuum and maintenance investigation.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_database_xid_age",
+          "legendFormat": "{{group}} xid age"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_database_multixact_age",
+          "legendFormat": "{{group}} multixact age"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Process scrape health",
+      "description": "Prometheus transport health only. Monitor collector health must also succeed; reachable HTTP does not prove a fresh DB snapshot.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"pghelm\"}",
+          "legendFormat": "{{process_role}}"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_monitor_collection_success",
+          "legendFormat": "DB snapshot success"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "PgQue source health and excluded clock samples",
+      "description": "Nonzero values require investigation. Negative timestamp intervals are excluded, never forced into latency buckets.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_pgque_sources",
+          "legendFormat": "provisioned sources"
+        },
+        {
+          "refId": "B",
+          "expr": "pghelm_pgque_missing_sources",
+          "legendFormat": "missing source"
+        },
+        {
+          "refId": "C",
+          "expr": "pghelm_pgque_paused_tickers",
+          "legendFormat": "paused ticker"
+        },
+        {
+          "refId": "D",
+          "expr": "pghelm_enqueue_to_dispatch_seconds_invalid_samples",
+          "legendFormat": "invalid dispatch time"
+        },
+        {
+          "refId": "E",
+          "expr": "pghelm_dispatch_to_start_seconds_invalid_samples",
+          "legendFormat": "invalid start time"
+        },
+        {
+          "refId": "F",
+          "expr": "pghelm_enqueue_to_start_seconds_invalid_samples",
+          "legendFormat": "invalid enqueue/start time"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Monitor freshness",
+      "description": "Age of last successful DB snapshot. NaN before first success. Failed collection hides the prior snapshot rather than claiming it is current.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_monitor_snapshot_age_seconds",
+          "legendFormat": "snapshot age"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Durable lease transitions",
+      "description": "Counts retained audit records, including committed recovery whose response was lost. Does not count external side effects.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pghelm-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pghelm_lease_transitions",
+          "legendFormat": "{{transition}}"
+        }
+      ]
+    }
+  ]
+}

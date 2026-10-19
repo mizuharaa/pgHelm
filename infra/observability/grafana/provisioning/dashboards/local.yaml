@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: pgHelm local
+    orgId: 1
+    folder: pgHelm
+    type: file
+    disableDeletion: false
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 2s
+  evaluation_interval: 5s
+scrape_configs:
+  - job_name: pghelm
+    static_configs:
+      - targets: [host.docker.internal:9464]
+        labels: {process_role: dispatcher}
+      - targets: [host.docker.internal:9465]
+        labels: {process_role: worker}
+      - targets: [host.docker.internal:9466]
+        labels: {process_role: watchdog}
+      - targets: [host.docker.internal:9467]
+        labels: {process_role: ticker}
+      - targets: [host.docker.internal:9468]
+        labels: {process_role: monitor}

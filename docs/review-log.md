@@ -2033,3 +2033,26 @@ Snapshot898d1b4, baseline32b2c05. APPROVED, observed models ['claude-opus-5-5'],
 ```
 
 Host dispositions: S5C2-01 retained as an explicit operating limit under the approved prior-cursor retry rule; repeated observation failures can starve later pages until resolved. Document it in README/report and propose separating optional reporting from recovery progress in Slice6. S5C2-02 corrected README to distinguish the full221 run from the final15-case affected rerun. S5C2-03 corrected the sample-count annotation and disclosed overlapping failed/corrected initial runs; raw command/test outputs unchanged. One test/evidence extension and two fresh inspections used within the three-repair/four-inspection budget. Final closeout changes only documentation/status/evidence annotations, not executable code, tests, migrations, roles, dependencies or raw test results; those closeout edits were not re-inspected. Local main may fast-forward while preserving its pre-existing package/lock edits. No Slice6 implementation, deployment, push or comparative benchmark.
+
+
+## Slice 6 independent Codex review
+
+Baseline `8a45a9a`, initial inspected candidate `4042650`, fixed comparison `git diff 8a45a9a...HEAD`. Read-only isolated Standards and Spec agents inspected the same candidate independently. Standards sources: AGENTS.md, Slice0 invariants, Ponytail; spec source: docs/slice-6-plan.md. The missing optional issue-tracker setup was already disclosed; the explicit approved plan supplies the spec.
+
+### Standards
+
+No hard documented-standard or engine-safety regression found. Atomic dispatch, fenced completion, bounded shared pools, finite labels, restricted monitor access and exporter failure isolation remain consistent with project rules. One low judgment finding: the exporter-outage test consumed a job produced by the preceding test, and database-metrics tests initialized the shared monitor in the first test instead of beforeAll. A filtered run would not exercise the intended behavior. No unnecessary abstraction warranted another smell finding.
+
+Host disposition: accepted. Reproduced both filtered failures, moved shared setup to beforeAll, made producer/outage fixtures own and clean up their jobs, and removed a pending-count assumption inherited from another test. RED/GREEN outputs are in slice-6-lanes.json.
+
+### Spec
+
+One medium missing-proof finding: the initial group scenario held only four jobs for100ms and the sibling-failure case failed before handlers ran. Slice6 plan requires sustained backlog, per-shard/global bounds, pool/waiter/memory observations and active sibling cancellation. No scope creep or concrete product defect was found in telemetry, monitor permissions/cache, watchdog progress, tracing or grouped workers.
+
+Host disposition: accepted. Expanded to40jobs with a1200ms initial barrier spanning renewals, per-shard/global tracking and5ms pool/waiter/RSS samples; added a failure after both handlers started. The uncooperative handler triggers HANDLER_DID_NOT_STOP, its cooperative sibling observes cancellation, and neither job receives an accepted completion. This demonstrates a bounded fixture, not universal capacity or forcible JavaScript cancellation.
+
+### Fresh focused re-review
+
+Both independent reviewers inspected the test-only delta at `76bc570` and closed their findings. Standards: no new hard violations or warranted judgment findings. Spec: the medium gap is closed by inspection, no remaining findings. Neither reviewer ran tests; host evidence is full267/267 at4042650, then final17/17 at76bc570 with typecheck/lint passing. No product code changed between these snapshots. A fresh Claude inspection remains required before closeout.
+
+Summary: initial Standards1low, Spec1medium; after repair/re-review Standards0, Spec0. Findings remain separated by axis.

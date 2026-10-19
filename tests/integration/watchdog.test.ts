@@ -268,7 +268,12 @@ it('rescans a partially committed page after losing a later COMMIT response', as
   } finally { stop.abort(); await running; await interrupted.end(); await proxy.close(); }
 });
 
-it.each(['before', 'after', 'before'] as const)('recovers a killed worker %s effect with competing watchdogs and records database timing', async crashWindow => {
+it.each([
+  { crashWindow: 'before', watchdogFirst: false },
+  { crashWindow: 'after', watchdogFirst: false },
+  { crashWindow: 'before', watchdogFirst: false },
+  { crashWindow: 'after', watchdogFirst: true },
+])('recovers a killed worker $crashWindow effect, watchdog first=$watchdogFirst, and records database timing', async ({ crashWindow, watchdogFirst }) => {
   const shard = nextShard++, job = await publish(shard);
   const first = child('worker', shard, crashWindow);
   const a = child('watchdog'), b = child('watchdog');
@@ -276,7 +281,7 @@ it.each(['before', 'after', 'before'] as const)('recovers a killed worker %s eff
   try {
     await until(async () => first.events.includes(`${crashWindow}_effect`));
     const old = (await admin.query('SELECT owner,epoch::text,active_attempt_id FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0];
-    standby = child('worker', shard);
+    if (!watchdogFirst) standby = child('worker', shard);
     await Promise.all([a.go(), b.go()]);
     await until(async () => [a, b].every(c => c.output().includes('Watchdog page observed')));
     const held = await admin.connect();
@@ -290,8 +295,12 @@ it.each(['before', 'after', 'before'] as const)('recovers a killed worker %s eff
       await held.query('COMMIT');
     } finally { await held.query('ROLLBACK'); held.release(); }
     expect(expiry).not.toBeNull();
+    if (watchdogFirst) {
+      await until(async () => (await admin.query("SELECT 1 FROM pghelm.coordination_event WHERE shard_id=$1 AND kind='expired'", [shard])).rowCount === 1);
+      standby = child('worker', shard);
+    }
     await until(async () => (await admin.query('SELECT 1 FROM pghelm.terminal WHERE job_id=$1', [job])).rowCount === 1);
-    expect(await standby.stop()).toBe(0); expect(await a.stop()).toBe(0); expect(await b.stop()).toBe(0);
+    expect(await standby!.stop()).toBe(0); expect(await a.stop()).toBe(0); expect(await b.stop()).toBe(0);
     expect((await admin.query('SELECT 1 FROM public.execution_effect WHERE scope=$1 AND key=$2', [source.generation, job])).rowCount).toBe(1);
     expect((await admin.query(`SELECT a.attempt_no,o.kind FROM pghelm.attempt a JOIN pghelm.attempt_outcome o USING(attempt_id)
       WHERE a.job_id=$1 ORDER BY a.attempt_no`, [job])).rows).toEqual([{ attempt_no: 1, kind: 'abandoned' }, { attempt_no: 2, kind: 'success' }]);
@@ -306,6 +315,12 @@ it.each(['before', 'after', 'before'] as const)('recovers a killed worker %s eff
       WHERE c.shard_id=$1 AND c.kind IN('acquired','taken_over') AND c.epoch>1`, [shard, expiry])).rows[0];
     expect(Number(timing.reassignment_ms)).toBeGreaterThanOrEqual(0);
     expect(Number(timing.completion_ms)).toBeGreaterThanOrEqual(Number(timing.reassignment_ms));
-    samples.push({ shard, job, crashWindow, originalEpoch: old.epoch, expiresAt: expiry, ...timing });
+    if (watchdogFirst) {
+      expect(timing).toMatchObject({ winner: 'acquired', epoch: '3' });
+      expect(timing.watchdog_at).not.toBeNull();
+      expect(Number(timing.watchdog_ms)).toBeGreaterThanOrEqual(0);
+      expect(Number(timing.reassignment_ms)).toBeGreaterThanOrEqual(Number(timing.watchdog_ms));
+    }
+    samples.push({ shard, job, crashWindow, watchdogFirst, originalEpoch: old.epoch, expiresAt: expiry, ...timing });
   } finally { await first.stop(true); await standby?.stop(true); await a.stop(true); await b.stop(true); }
 });

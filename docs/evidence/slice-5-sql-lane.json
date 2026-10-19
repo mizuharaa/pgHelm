@@ -1,0 +1,620 @@
+{
+  "red-expiry": {
+    "command": {
+      "command": "pnpm exec vitest run tests/integration/watchdog-sql.test.ts --reporter=verbose --reporter=json --outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-red-expiry-tests.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/watchdog-sql.test.ts",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-red-expiry-tests.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice5-sql",
+      "recorded_at": "2026-10-19T18:56:25.324261+00:00",
+      "exit_code": 1,
+      "seconds": 9.38,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice5-sql\n\n \u00d7 tests/integration/watchdog-sql.test.ts > revokes an expired active shard atomically while preserving its durable head and budget 325ms\n   \u2192 function pghelm.expire_shard(integer) does not exist\n\n Test Files  1 failed (1)\n      Tests  1 failed (1)\n   Start at  14:56:17\n   Duration  7.71s (transform 179ms, setup 0ms, import 1.47s, tests 5.93s, environment 0ms)\n\nJSON report written to C:/Users/Khang/tmp/pghelm-slice5-sql-red-expiry-tests.json\n",
+      "stderr": "\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af\n\n FAIL  tests/integration/watchdog-sql.test.ts > revokes an expired active shard atomically while preserving its durable head and budget\nerror: function pghelm.expire_shard(integer) does not exist\n \u276f node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.1/node_modules/pg-pool/index.js:45:11\n \u276f tests/integration/watchdog-sql.test.ts:59:19\n     57|   await expired(shardId);\n     58|   const before = await state(shardId);\n     59|   const result = (await pool.query(expirySql, [shardId])).rows[0]?.val\u2026\n       |                   ^\n     60|   expect(result).toMatchObject({ status: 'expired', shardId, epoch: '2\u2026\n     61|   expect(new Date(result.expiredAt)).toEqual(before.expires_at);\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\nSerialized Error: { length: 220, severity: 'ERROR', code: '42883', detail: undefined, hint: 'No function matches the given name and argument types. You might need to add explicit type casts.', position: '8', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_func.c', routine: 'ParseFuncOrColumn' }\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[1/1]\u23af\n\n"
+    },
+    "test_report": {
+      "numTotalTestSuites": 1,
+      "numPassedTestSuites": 0,
+      "numFailedTestSuites": 1,
+      "numPendingTestSuites": 0,
+      "numTotalTests": 1,
+      "numPassedTests": 0,
+      "numFailedTests": 1,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "snapshot": {
+        "added": 0,
+        "failure": false,
+        "filesAdded": 0,
+        "filesRemoved": 0,
+        "filesRemovedList": [],
+        "filesUnmatched": 0,
+        "filesUpdated": 0,
+        "matched": 0,
+        "total": 0,
+        "unchecked": 0,
+        "uncheckedKeysByFile": [],
+        "unmatched": 0,
+        "updated": 0,
+        "didUpdate": false
+      },
+      "startTime": 1792436177501,
+      "success": false,
+      "testResults": [
+        {
+          "assertionResults": [
+            {
+              "ancestorTitles": [],
+              "fullName": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "status": "failed",
+              "title": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "duration": 325.2474000000002,
+              "failureMessages": [
+                "error: function pghelm.expire_shard(integer) does not exist\n    at C:\\Users\\Khang\\pw\\pghelm-slice5-sql\\node_modules\\.pnpm\\pg-pool@3.14.0_pg@8.23.1\\node_modules\\pg-pool\\index.js:45:11\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at C:/Users/Khang/pw/pghelm-slice5-sql/tests/integration/watchdog-sql.test.ts:59:19\n    at file:///C:/Users/Khang/pw/pghelm-slice5-sql/node_modules/.pnpm/@vitest+runner@4.0.18/node_modules/@vitest/runner/dist/index.js:915:20"
+              ],
+              "meta": {}
+            }
+          ],
+          "startTime": 1792436184331,
+          "endTime": 1792436184656.2473,
+          "status": "failed",
+          "message": "",
+          "name": "C:/Users/Khang/pw/pghelm-slice5-sql/tests/integration/watchdog-sql.test.ts"
+        }
+      ]
+    }
+  },
+  "green-expiry": {
+    "command": {
+      "command": "pnpm exec vitest run tests/integration/watchdog-sql.test.ts --reporter=verbose --reporter=json --outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-green-expiry-tests.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/watchdog-sql.test.ts",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-green-expiry-tests.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice5-sql",
+      "recorded_at": "2026-10-19T18:56:50.889452+00:00",
+      "exit_code": 0,
+      "seconds": 8.747,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice5-sql\n\n \u2713 tests/integration/watchdog-sql.test.ts > revokes an expired active shard atomically while preserving its durable head and budget 328ms\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)\n   Start at  14:56:43\n   Duration  7.22s (transform 153ms, setup 0ms, import 1.27s, tests 5.64s, environment 0ms)\n\nJSON report written to C:/Users/Khang/tmp/pghelm-slice5-sql-green-expiry-tests.json\n",
+      "stderr": ""
+    },
+    "test_report": {
+      "numTotalTestSuites": 1,
+      "numPassedTestSuites": 1,
+      "numFailedTestSuites": 0,
+      "numPendingTestSuites": 0,
+      "numTotalTests": 1,
+      "numPassedTests": 1,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "snapshot": {
+        "added": 0,
+        "failure": false,
+        "filesAdded": 0,
+        "filesRemoved": 0,
+        "filesRemovedList": [],
+        "filesUnmatched": 0,
+        "filesUpdated": 0,
+        "matched": 0,
+        "total": 0,
+        "unchecked": 0,
+        "uncheckedKeysByFile": [],
+        "unmatched": 0,
+        "updated": 0,
+        "didUpdate": false
+      },
+      "startTime": 1792436203558,
+      "success": true,
+      "testResults": [
+        {
+          "assertionResults": [
+            {
+              "ancestorTitles": [],
+              "fullName": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "status": "passed",
+              "title": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "duration": 328.32800000000043,
+              "failureMessages": [],
+              "meta": {}
+            }
+          ],
+          "startTime": 1792436209905,
+          "endTime": 1792436210233.328,
+          "status": "passed",
+          "message": "",
+          "name": "C:/Users/Khang/pw/pghelm-slice5-sql/tests/integration/watchdog-sql.test.ts"
+        }
+      ]
+    }
+  },
+  "red-role": {
+    "command": {
+      "command": "pnpm exec vitest run tests/integration/watchdog-sql.test.ts --reporter=verbose --reporter=json --outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-red-role-tests.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/watchdog-sql.test.ts",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-red-role-tests.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice5-sql",
+      "recorded_at": "2026-10-19T18:57:37.796005+00:00",
+      "exit_code": 1,
+      "seconds": 8.986,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice5-sql\n\n \u2713 tests/integration/watchdog-sql.test.ts > revokes an expired active shard atomically while preserving its durable head and budget 326ms\n \u00d7 tests/integration/watchdog-sql.test.ts > provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked 12ms\n   \u2192 ENOENT: no such file or directory, open 'C:\\Users\\Khang\\pw\\pghelm-slice5-sql\\infra\\watchdog-role.sql'\n\n Test Files  1 failed (1)\n      Tests  1 failed | 1 passed (2)\n   Start at  14:57:30\n   Duration  7.31s (transform 165ms, setup 0ms, import 1.36s, tests 5.63s, environment 0ms)\n\nJSON report written to C:/Users/Khang/tmp/pghelm-slice5-sql-red-role-tests.json\n",
+      "stderr": "\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af\n\n FAIL  tests/integration/watchdog-sql.test.ts > provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked\nError: ENOENT: no such file or directory, open 'C:\\Users\\Khang\\pw\\pghelm-slice5-sql\\infra\\watchdog-role.sql'\n \u276f tests/integration/watchdog-sql.test.ts:96:18\n     94| it('provisions a restricted watchdog without PgQue execution or job pa\u2026\n     95|   await pool.query('REVOKE USAGE ON LANGUAGE plpgsql FROM PUBLIC');\n     96|   const grants = await readFile(new URL('../../infra/watchdog-role.sql\u2026\n       |                  ^\n     97|   await pool.query(grants);\n     98|   await pool.query(grants);\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\nSerialized Error: { errno: -4058, code: 'ENOENT', syscall: 'open', path: 'C:\\Users\\Khang\\pw\\pghelm-slice5-sql\\infra\\watchdog-role.sql' }\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[1/1]\u23af\n\n"
+    },
+    "test_report": {
+      "numTotalTestSuites": 1,
+      "numPassedTestSuites": 0,
+      "numFailedTestSuites": 1,
+      "numPendingTestSuites": 0,
+      "numTotalTests": 2,
+      "numPassedTests": 1,
+      "numFailedTests": 1,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "snapshot": {
+        "added": 0,
+        "failure": false,
+        "filesAdded": 0,
+        "filesRemoved": 0,
+        "filesRemovedList": [],
+        "filesUnmatched": 0,
+        "filesUpdated": 0,
+        "matched": 0,
+        "total": 0,
+        "unchecked": 0,
+        "uncheckedKeysByFile": [],
+        "unmatched": 0,
+        "updated": 0,
+        "didUpdate": false
+      },
+      "startTime": 1792436250346,
+      "success": false,
+      "testResults": [
+        {
+          "assertionResults": [
+            {
+              "ancestorTitles": [],
+              "fullName": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "status": "passed",
+              "title": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "duration": 325.9207999999999,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked",
+              "status": "failed",
+              "title": "provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked",
+              "duration": 12.41070000000036,
+              "failureMessages": [
+                "Error: ENOENT: no such file or directory, open 'C:\\Users\\Khang\\pw\\pghelm-slice5-sql\\infra\\watchdog-role.sql'\n    at open (node:internal/fs/promises:1345:25)\n    at readFile (node:internal/fs/promises:1996:14)\n    at C:/Users/Khang/pw/pghelm-slice5-sql/tests/integration/watchdog-sql.test.ts:96:18\n    at file:///C:/Users/Khang/pw/pghelm-slice5-sql/node_modules/.pnpm/@vitest+runner@4.0.18/node_modules/@vitest/runner/dist/index.js:915:20"
+              ],
+              "meta": {}
+            }
+          ],
+          "startTime": 1792436256787,
+          "endTime": 1792436257125.4106,
+          "status": "failed",
+          "message": "",
+          "name": "C:/Users/Khang/pw/pghelm-slice5-sql/tests/integration/watchdog-sql.test.ts"
+        }
+      ]
+    }
+  },
+  "green-role": {
+    "command": {
+      "command": "pnpm exec vitest run tests/integration/watchdog-sql.test.ts --reporter=verbose --reporter=json --outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-green-role-tests.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/watchdog-sql.test.ts",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-green-role-tests.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice5-sql",
+      "recorded_at": "2026-10-19T18:57:57.977891+00:00",
+      "exit_code": 0,
+      "seconds": 10.057,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice5-sql\n\n \u2713 tests/integration/watchdog-sql.test.ts > revokes an expired active shard atomically while preserving its durable head and budget 329ms\n \u2713 tests/integration/watchdog-sql.test.ts > provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked 544ms\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n   Start at  14:57:49\n   Duration  8.37s (transform 163ms, setup 0ms, import 1.27s, tests 6.79s, environment 0ms)\n\nJSON report written to C:/Users/Khang/tmp/pghelm-slice5-sql-green-role-tests.json\n",
+      "stderr": ""
+    },
+    "test_report": {
+      "numTotalTestSuites": 1,
+      "numPassedTestSuites": 1,
+      "numFailedTestSuites": 0,
+      "numPendingTestSuites": 0,
+      "numTotalTests": 2,
+      "numPassedTests": 2,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "snapshot": {
+        "added": 0,
+        "failure": false,
+        "filesAdded": 0,
+        "filesRemoved": 0,
+        "filesRemovedList": [],
+        "filesUnmatched": 0,
+        "filesUpdated": 0,
+        "matched": 0,
+        "total": 0,
+        "unchecked": 0,
+        "uncheckedKeysByFile": [],
+        "unmatched": 0,
+        "updated": 0,
+        "didUpdate": false
+      },
+      "startTime": 1792436269492,
+      "success": true,
+      "testResults": [
+        {
+          "assertionResults": [
+            {
+              "ancestorTitles": [],
+              "fullName": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "status": "passed",
+              "title": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "duration": 328.5128000000004,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked",
+              "status": "passed",
+              "title": "provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked",
+              "duration": 544.4793999999993,
+              "failureMessages": [],
+              "meta": {}
+            }
+          ],
+          "startTime": 1792436276410,
+          "endTime": 1792436277283.4795,
+          "status": "passed",
+          "message": "",
+          "name": "C:/Users/Khang/pw/pghelm-slice5-sql/tests/integration/watchdog-sql.test.ts"
+        }
+      ]
+    }
+  },
+  "faults": {
+    "command": {
+      "command": "pnpm exec vitest run tests/integration/watchdog-sql.test.ts --reporter=verbose --reporter=json --outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-faults-tests.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/watchdog-sql.test.ts",
+        "--reporter=verbose",
+        "--reporter=json",
+        "--outputFile.json=C:/Users/Khang/tmp/pghelm-slice5-sql-faults-tests.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice5-sql",
+      "recorded_at": "2026-10-19T19:01:12.395929+00:00",
+      "exit_code": 0,
+      "seconds": 21.961,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice5-sql\n\n \u2713 tests/integration/watchdog-sql.test.ts > revokes an expired active shard atomically while preserving its durable head and budget 330ms\n \u2713 tests/integration/watchdog-sql.test.ts > provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked 569ms\n \u2713 tests/integration/watchdog-sql.test.ts > distinguishes current, unowned and missing observations without changing ownership history 29ms\n \u2713 tests/integration/watchdog-sql.test.ts > arbitrates two restricted watchdogs on the same expired attempt and makes replay a no-op 323ms\n \u2713 tests/integration/watchdog-sql.test.ts > skips a busy shard and recovers another in the same connection, then revisits the first 359ms\n \u2713 tests/integration/watchdog-sql.test.ts > uses fresh database time even when the transaction started before lease expiry 282ms\n \u2713 tests/integration/watchdog-sql.test.ts > lets renewal serialize before expiry without abandoning its accepted outcome 111ms\n \u2713 tests/integration/watchdog-sql.test.ts > lets completion serialize before expiry without abandoning its accepted outcome 887ms\n \u2713 tests/integration/watchdog-sql.test.ts > lets failure serialize before expiry without abandoning its accepted outcome 890ms\n \u2713 tests/integration/watchdog-sql.test.ts > fences renewal queued behind committed watchdog expiry 289ms\n \u2713 tests/integration/watchdog-sql.test.ts > fences completion queued behind committed watchdog expiry 289ms\n \u2713 tests/integration/watchdog-sql.test.ts > fences failure queued behind committed watchdog expiry 303ms\n \u2713 tests/integration/watchdog-sql.test.ts > arbitrates direct worker takeover versus watchdog expiry (watchdog first=false) 299ms\n \u2713 tests/integration/watchdog-sql.test.ts > arbitrates direct worker takeover versus watchdog expiry (watchdog first=true) 306ms\n \u2713 tests/integration/watchdog-sql.test.ts > rolls back abandonment, ownership and audit together (backend terminated=false) 284ms\n \u2713 tests/integration/watchdog-sql.test.ts > rolls back abandonment, ownership and audit together (backend terminated=true) 291ms\n \u2713 tests/integration/watchdog-sql.test.ts > survives a lost successful COMMIT reply without duplicate revocation or abandonment 330ms\n \u2713 tests/integration/watchdog-sql.test.ts > preserves a retry deadline and head across revocation without prematurely running the next job 1110ms\n \u2713 tests/integration/watchdog-sql.test.ts > preserves three abandoned starts for worker terminalization without inventing a fourth attempt 838ms\n \u2713 tests/integration/watchdog-sql.test.ts > revokes an expired idle lease without manufacturing attempt or job identities 137ms\n \u2713 tests/integration/watchdog-sql.test.ts > rejects invalid input and unsupported isolation before changing any shard 295ms\n \u2713 tests/integration/watchdog-sql.test.ts > fails epoch overflow atomically instead of accepting an unfenced recovery 300ms\n \u2713 tests/integration/watchdog-sql.test.ts > fails closed on inconsistent immutable history instead of silently hiding duplicate abandonment 311ms\n \u2713 tests/integration/watchdog-sql.test.ts > upgrades populated Slice 4 success, failure and abandoned history without rewriting records or checksums 3847ms\n\n Test Files  1 passed (1)\n      Tests  24 passed (24)\n   Start at  15:00:52\n   Duration  20.23s (transform 221ms, setup 0ms, import 1.53s, tests 18.33s, environment 0ms)\n\nJSON report written to C:/Users/Khang/tmp/pghelm-slice5-sql-faults-tests.json\n",
+      "stderr": ""
+    },
+    "test_report": {
+      "numTotalTestSuites": 1,
+      "numPassedTestSuites": 1,
+      "numFailedTestSuites": 0,
+      "numPendingTestSuites": 0,
+      "numTotalTests": 24,
+      "numPassedTests": 24,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0,
+      "snapshot": {
+        "added": 0,
+        "failure": false,
+        "filesAdded": 0,
+        "filesRemoved": 0,
+        "filesRemovedList": [],
+        "filesUnmatched": 0,
+        "filesUpdated": 0,
+        "matched": 0,
+        "total": 0,
+        "unchecked": 0,
+        "uncheckedKeysByFile": [],
+        "unmatched": 0,
+        "updated": 0,
+        "didUpdate": false
+      },
+      "startTime": 1792436452050,
+      "success": true,
+      "testResults": [
+        {
+          "assertionResults": [
+            {
+              "ancestorTitles": [],
+              "fullName": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "status": "passed",
+              "title": "revokes an expired active shard atomically while preserving its durable head and budget",
+              "duration": 329.8855000000003,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked",
+              "status": "passed",
+              "title": "provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked",
+              "duration": 568.5469999999996,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "distinguishes current, unowned and missing observations without changing ownership history",
+              "status": "passed",
+              "title": "distinguishes current, unowned and missing observations without changing ownership history",
+              "duration": 28.60649999999987,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "arbitrates two restricted watchdogs on the same expired attempt and makes replay a no-op",
+              "status": "passed",
+              "title": "arbitrates two restricted watchdogs on the same expired attempt and makes replay a no-op",
+              "duration": 323.201,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "skips a busy shard and recovers another in the same connection, then revisits the first",
+              "status": "passed",
+              "title": "skips a busy shard and recovers another in the same connection, then revisits the first",
+              "duration": 359.22409999999945,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "uses fresh database time even when the transaction started before lease expiry",
+              "status": "passed",
+              "title": "uses fresh database time even when the transaction started before lease expiry",
+              "duration": 282.16229999999996,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "lets renewal serialize before expiry without abandoning its accepted outcome",
+              "status": "passed",
+              "title": "lets renewal serialize before expiry without abandoning its accepted outcome",
+              "duration": 110.70250000000124,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "lets completion serialize before expiry without abandoning its accepted outcome",
+              "status": "passed",
+              "title": "lets completion serialize before expiry without abandoning its accepted outcome",
+              "duration": 887.1368000000002,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "lets failure serialize before expiry without abandoning its accepted outcome",
+              "status": "passed",
+              "title": "lets failure serialize before expiry without abandoning its accepted outcome",
+              "duration": 889.991,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "fences renewal queued behind committed watchdog expiry",
+              "status": "passed",
+              "title": "fences renewal queued behind committed watchdog expiry",
+              "duration": 289.0722000000005,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "fences completion queued behind committed watchdog expiry",
+              "status": "passed",
+              "title": "fences completion queued behind committed watchdog expiry",
+              "duration": 289.27859999999964,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "fences failure queued behind committed watchdog expiry",
+              "status": "passed",
+              "title": "fences failure queued behind committed watchdog expiry",
+              "duration": 302.78629999999976,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "arbitrates direct worker takeover versus watchdog expiry (watchdog first=false)",
+              "status": "passed",
+              "title": "arbitrates direct worker takeover versus watchdog expiry (watchdog first=false)",
+              "duration": 298.71219999999994,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "arbitrates direct worker takeover versus watchdog expiry (watchdog first=true)",
+              "status": "passed",
+              "title": "arbitrates direct worker takeover versus watchdog expiry (watchdog first=true)",
+              "duration": 305.6988000000001,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "rolls back abandonment, ownership and audit together (backend terminated=false)",
+              "status": "passed",
+              "title": "rolls back abandonment, ownership and audit together (backend terminated=false)",
+              "duration": 284.1189000000013,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "rolls back abandonment, ownership and audit together (backend terminated=true)",
+              "status": "passed",
+              "title": "rolls back abandonment, ownership and audit together (backend terminated=true)",
+              "duration": 290.78050000000076,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "survives a lost successful COMMIT reply without duplicate revocation or abandonment",
+              "status": "passed",
+              "title": "survives a lost successful COMMIT reply without duplicate revocation or abandonment",
+              "duration": 329.9254000000001,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "preserves a retry deadline and head across revocation without prematurely running the next job",
+              "status": "passed",
+              "title": "preserves a retry deadline and head across revocation without prematurely running the next job",
+              "duration": 1110.320600000001,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "preserves three abandoned starts for worker terminalization without inventing a fourth attempt",
+              "status": "passed",
+              "title": "preserves three abandoned starts for worker terminalization without inventing a fourth attempt",
+              "duration": 838.0876000000007,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "revokes an expired idle lease without manufacturing attempt or job identities",
+              "status": "passed",
+              "title": "revokes an expired idle lease without manufacturing attempt or job identities",
+              "duration": 137.3099000000002,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "rejects invalid input and unsupported isolation before changing any shard",
+              "status": "passed",
+              "title": "rejects invalid input and unsupported isolation before changing any shard",
+              "duration": 294.79689999999937,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "fails epoch overflow atomically instead of accepting an unfenced recovery",
+              "status": "passed",
+              "title": "fails epoch overflow atomically instead of accepting an unfenced recovery",
+              "duration": 300.28280000000086,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "fails closed on inconsistent immutable history instead of silently hiding duplicate abandonment",
+              "status": "passed",
+              "title": "fails closed on inconsistent immutable history instead of silently hiding duplicate abandonment",
+              "duration": 310.8825000000015,
+              "failureMessages": [],
+              "meta": {}
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "upgrades populated Slice 4 success, failure and abandoned history without rewriting records or checksums",
+              "status": "passed",
+              "title": "upgrades populated Slice 4 success, failure and abandoned history without rewriting records or checksums",
+              "duration": 3846.8672000000024,
+              "failureMessages": [],
+              "meta": {}
+            }
+          ],
+          "startTime": 1792436458668,
+          "endTime": 1792436471682.8672,
+          "status": "passed",
+          "message": "",
+          "name": "C:/Users/Khang/pw/pghelm-slice5-sql/tests/integration/watchdog-sql.test.ts"
+        }
+      ]
+    }
+  },
+  "typecheck": {
+    "command": {
+      "command": "pnpm run typecheck",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice5-sql",
+      "recorded_at": "2026-10-19T19:01:24.503756+00:00",
+      "exit_code": 0,
+      "seconds": 4.886,
+      "stdout": "\n> pghelm@0.1.0 typecheck C:\\Users\\Khang\\pw\\pghelm-slice5-sql\n> tsc --noEmit\n\n",
+      "stderr": ""
+    }
+  },
+  "lint": {
+    "command": {
+      "command": "pnpm run lint",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "run",
+        "lint"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice5-sql",
+      "recorded_at": "2026-10-19T19:01:26.711488+00:00",
+      "exit_code": 0,
+      "seconds": 7.056,
+      "stdout": "\n> pghelm@0.1.0 lint C:\\Users\\Khang\\pw\\pghelm-slice5-sql\n> eslint .\n\n",
+      "stderr": ""
+    }
+  }
+}

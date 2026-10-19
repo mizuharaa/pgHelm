@@ -1915,3 +1915,68 @@ Initial review found missing executable assertions for page-level pending/exhaus
 The reviewer also caught an incorrect test barrier: `acquire_lease` uses SKIP LOCKED, so waiting for it to block cannot establish standby readiness. That wait was removed. A short shard lock still freezes the final committed expiry while the actual worker process is terminated. The first test run failed and leaked fixture clients after the incorrect wait exceeded the idle-transaction timeout; its failure evidence is retained. The corrected runtime run passed all 14 cases.
 
 Standards: one material runtime finding repaired, no residual findings. Spec: one reporting-coverage gap and one test-barrier defect repaired, no residual findings. Neither static review establishes measured performance or replaces host execution. Fresh Claude inspection and final full-suite evidence are still required at this entry.
+
+
+## Slice 5 fresh Claude inspection 1
+
+Snapshot 62cfbf6, baseline32b2c05. Verdict APPROVED; observed models ['claude-opus-5-5']; elapsed 250.51 seconds; CLI 2.1.302 (Claude Code). Artifact: C:/Users/Khang/tmp/pghelm-slice5-inspect-1/claudex-plrzh6hp/result.json. Static Read/Glob/Grep only; host ran proof.
+
+```json
+{
+  "verdict": "APPROVED",
+  "summary": "I found no high or medium defects at this snapshot. pghelm.expire_shard handles one shard per transaction. It locks the row with FOR NO KEY UPDATE SKIP LOCKED, checks expiry against clock_timestamp() after taking the lock, and writes the abandonment, the revocation (epoch+1, owner/expiry/active attempt cleared) and the expired event together. It leaves current_job_id, attempt_count, next_attempt_at and progress_seq unchanged. This matches the existing acquire_lease takeover semantics in 0004. start_attempt's exhaustion branch (attempt_count>=3, last outcome 'abandoned') still terminalizes heads the watchdog revoked, so the worker remains the only party that terminalizes a job. FOR NO KEY UPDATE does not conflict with the dispatcher's FK KEY SHARE locks. Stale writers are still fenced through lock_owned_shard and the epoch/owner checks in complete_attempt and fail_attempt. The runtime cursor, cancellation between shards, logging of failed pages as unknown_or_partial, reporting success only after COMMIT, and the startup privilege guard (built on requireWorkerPrivileges plus extra column, function and relation checks) all match the plan contract. The README and report disclose the PgQue PUBLIC-read exception. I found four low-severity issues, listed below. They are robustness, evidence and documentation gaps, not correctness or security defects. I did not run any tests; the pass counts in this snapshot are the host's recorded evidence, not something I verified.",
+  "findings": [
+    {
+      "id": "S5C1-01",
+      "severity": "low",
+      "path": "tests/integration/watchdog.test.ts",
+      "evidence": "Acceptance criterion 9 asks for saved database timestamps for expiry, watchdog action, replacement acquisition and accepted completion. In the killed-worker trials the standby execution worker polls acquire_lease every 20 ms (tests/helpers/execution-child.mjs:12, pollMs 20). The two watchdogs poll every 25 ms, and each also pays per-shard transaction overhead across a 32-shard page, so a direct takeover almost always wins. All three recorded samples in docs/evidence/slice-5-recovery-samples.json have winner=taken_over with watchdog_at and watchdog_ms null. As a result, the path where the watchdog expires the lease, a real standby worker process then acquires at epoch N+2 and completes the job never ran with actual processes, and no watchdog-action timestamp has been recorded. The SQL tests (watchdog first=true; the retry-deadline test; the three-abandoned-starts test) cover the transition semantics, and the report honestly says these numbers are not watchdog-action latency. The gap is evidence completeness, not correctness.",
+      "fix": "Add one killed-worker variant where watchdog recovery wins deterministically. For example, start the standby worker only after an 'expired' coordination_event exists for the shard, or give it a much longer poll interval. Record watchdog_at, the replacement acquisition (kind='acquired', epoch N+2) and the accepted completion in the samples file. Otherwise, state explicitly in the report that criterion 9's watchdog-action timestamp was not sampled."
+    },
+    {
+      "id": "S5C1-02",
+      "severity": "low",
+      "path": "src/watchdog.ts",
+      "evidence": "bounded() sets idle_in_transaction_session_timeout to 5s (line 21). If the Node process stalls for more than 5s mid-transaction (GC pause, host suspend, an overloaded CI runner), the server ends the session with FATAL 25P03. transaction() records that first error, so runWatchdog sees code '25P03'. That code is not in the transient list (lines 137-141), so the watchdog process exits even though this is the same kind of self-imposed bounded timeout as the listed 25P04. The same happens with 53300 (too_many_connections) when the database is at its connection limit: the watchdog exits instead of retrying. Recovery then depends on an external restart. The behaviour follows the plan's literal transient list, so this is a robustness gap in the plan rather than a deviation from it.",
+      "fix": "Treat 25P03 (and optionally 57P05 and class-53 resource errors such as 53300) as transient availability or bounded-timeout faults, retried after the configured pause. Add the codes to the plan's list, or record in the report that these conditions stop the process."
+    },
+    {
+      "id": "S5C1-03",
+      "severity": "low",
+      "path": "docs/slice-5.md",
+      "evidence": "Section F cites the SQL-lane RED/GREEN runs (expiry RED 42883, role RED/GREEN, 24/24 at commit 062854a) with raw output at C:/Users/Khang/tmp/pghelm-slice5-sql-*.json. Those files are outside the repository and are not in docs/evidence, so a reviewer cannot inspect them. The 24 SQL cases are covered by the committed slice-5-full.json, but the specific RED claims and the 062854a lane snapshot cannot be verified from the repository.",
+      "fix": "Copy the SQL-lane command and report JSON files into docs/evidence/ (as slice-5-sql-*.json) and update the links. Otherwise, mark these RED/GREEN rows as unretained local evidence."
+    },
+    {
+      "id": "S5C1-04",
+      "severity": "low",
+      "path": "docs/slice-5.md",
+      "evidence": "Section D says that locking current or unowned shards dirties tuple headers and generates WAL. It leaves out a separate cost: a FOR NO KEY UPDATE row lock assigns a transaction ID even when no row changes. Each watchdog therefore uses one XID per shard inspected per pass (about 128 XIDs/s per watchdog with the 32/250 ms defaults on a large shard set). Workers' FK KEY SHARE locks on the same rows can also create MultiXacts. This adds to freeze and anti-wraparound vacuum pressure in proportion to how many watchdogs run, independent of workload.",
+      "fix": "Add XID and MultiXact consumption to the storage and maintenance cost notes in section D, and list it among the items the later benchmark should measure. No code change is needed within this slice's scope."
+    }
+  ],
+  "coverage": [
+    "docs/slice-5-plan.md (full, including implementation contracts, ACL exception, transient-error list, acceptance criteria 1-9)",
+    "migrations/0005-watchdog.sql: lock protocol, fresh clock, status results, atomic outcome/shard/event writes, overflow and duplicate behaviour, PUBLIC revoke, search_path",
+    "migrations/0003-leases.sql and 0004-execution.sql: compared with acquire_lease takeover, lock_owned_shard, renew/release/start/complete/fail_attempt fencing, and the start_attempt exhaustion branch that relies on an 'abandoned' last outcome",
+    "infra/watchdog-role.sql compared with infra/worker-role.sql",
+    "src/watchdog.ts: bounded helper, expireShard, watchdogPass cursor/abort/observation query, requireWatchdogPrivileges (unsafe/allowed predicates), runWatchdog retry classification and drain",
+    "src/leases.ts requireWorkerPrivileges and transition helper; src/db.ts transaction/boundTransactionTime/createPool",
+    "src/execution.ts and src/worker.ts: worker behaviour on revocation, re-acquisition and lease loss",
+    "src/cli.ts watchdog branch, signal handling and safe-message boundary; src/config.ts readWatchdogConfig",
+    "tests/integration/watchdog-sql.test.ts, watchdog.test.ts, watchdog-connection.test.ts, tests/unit/watchdog-config.test.ts, tests/helpers/watchdog-child.mjs and execution-child.mjs",
+    "Index check: job_shard_order (shard_id, ingest_seq) backs the head/lag lookup",
+    "README.md, .env.example, AGENTS.md, docs/slice-5.md, docs/review-log.md additions",
+    "docs/evidence/slice-5-*.json: commands, full report (221/221), runtime-fixed, connection RED/GREEN, recovery samples"
+  ],
+  "limitations": [
+    "No tests, typecheck, lint or build were executed; pass counts come from the host's committed evidence and are not independently confirmed.",
+    "Did not inspect migrations 0001/0002 or pinned PgQue SQL in full. The claims that no pghelm or pgque function is PUBLIC-executable, and the PUBLIC-read ACL exception, rest on the committed tests and the plan text.",
+    "Did not read existing test files unchanged by this diff (e.g. leases.test.ts, migrations.test.ts) beyond noting they passed in the recorded full run.",
+    "SQL-lane RED/GREEN artifacts under C:/Users/Khang/tmp are outside the repository and were not inspectable.",
+    "Lane commit 062854a and earlier lane worktrees were not inspected; the review covers only the branch snapshot provided."
+  ]
+}
+```
+
+Host dispositions: S5C1-01 accepted: add a deterministic watchdog-first real-process variant, record the expired event and N+2 replacement epoch, and rerun the affected file. S5C1-02 documented: 25P03, 57P05 and class-53 errors stop the process under the approved narrow retry policy; external supervision is required for these errors. No retry-policy expansion in this slice. S5C1-03 accepted: aggregate original SQL-lane command and test JSON into repository evidence. S5C1-04 accepted: document XID and possible MultiXact consumption without claiming a measured rate. The test/evidence extension requires fresh inspection; the first approval does not cover it.

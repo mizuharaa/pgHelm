@@ -11,8 +11,9 @@ export type Expiry = { status: 'current' | 'unowned' | 'busy' | 'missing'; shard
     attemptId: string | null; jobId: string | null; expiredAt: string; recoveredAt: string };
 export type WatchdogPage = {
   nextCursor: number; scanned: number; busy: number; missing: number; recovered: number; abandoned: number;
-  observedShards: number; pendingHeads: number; unownedPendingHeads: number; dueRetries: number;
-  exhaustedHeads: number; oldestPendingAgeMs: number | null;
+  observationStatus: 'available' | 'unavailable' | 'skipped'; observationSqlstate?: string;
+  observedShards: number | null; pendingHeads: number | null; unownedPendingHeads: number | null;
+  dueRetries: number | null; exhaustedHeads: number | null; oldestPendingAgeMs: number | null;
 };
 
 async function bounded<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -35,8 +36,8 @@ export async function watchdogPass(pool: Pool, input: WatchdogConfig, afterShard
   const config = watchdogConfigSchema.parse(input);
   z.number().int().min(-1).max(4095).parse(afterShardId);
   const result: WatchdogPage = { nextCursor: afterShardId, scanned: 0, busy: 0, missing: 0,
-    recovered: 0, abandoned: 0, observedShards: 0, pendingHeads: 0, unownedPendingHeads: 0,
-    dueRetries: 0, exhaustedHeads: 0, oldestPendingAgeMs: null };
+    recovered: 0, abandoned: 0, observationStatus: 'skipped', observedShards: null, pendingHeads: null,
+    unownedPendingHeads: null, dueRetries: null, exhaustedHeads: null, oldestPendingAgeMs: null };
   if (signal?.aborted) return result;
   const page = await bounded(pool, async client => (await client.query<{ shard_id: number }>(
     'SELECT shard_id FROM pghelm.shard WHERE shard_id > $1 ORDER BY shard_id LIMIT $2',
@@ -70,8 +71,17 @@ export async function watchdogPass(pool: Pool, input: WatchdogConfig, afterShard
       FROM pghelm.shard s CROSS JOIN observed_time t
       LEFT JOIN LATERAL (SELECT job_id, staged_at FROM pghelm.job
         WHERE shard_id=s.shard_id AND ingest_seq>s.progress_seq ORDER BY ingest_seq LIMIT 1) j ON true
-      WHERE s.shard_id=ANY($1::integer[])`, [observed])).rows);
+      WHERE s.shard_id=ANY($1::integer[])`, [observed])).rows).catch(error => {
+      // Reporting failure must not rewind the cursor past already committed recoveries.
+      result.observationStatus = 'unavailable';
+      const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
+      if (/^[0-9A-Z]{5}$/.test(code)) result.observationSqlstate = code;
+      return null;
+    });
+    if (rows === null) return result;
+    result.observationStatus = 'available';
     result.observedShards = rows.length;
+    result.pendingHeads = result.unownedPendingHeads = result.dueRetries = result.exhaustedHeads = 0;
     for (const row of rows) {
       if (!row.pending) continue;
       result.pendingHeads++;
@@ -132,6 +142,9 @@ export async function runWatchdog(pool: Pool, input: WatchdogConfig, signal: Abo
       if (signal.aborted) break;
       const page = await watchdogPass(pool, config, cursor, signal);
       cursor = page.nextCursor;
+      if (page.observationStatus === 'unavailable') {
+        logger.warn({ sqlstate: page.observationSqlstate, nextCursor: cursor }, 'Watchdog observation unavailable');
+      }
       logger.info(page, 'Watchdog page observed');
     } catch (error) {
       const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';

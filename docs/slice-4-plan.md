@@ -40,3 +40,11 @@ Commands: `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm
 ## Independent inspection
 
 Codex host/builders; fresh Claude inspector through claudex-loop:codex-build, CLI default model/effort (report observed identity). This is a standalone authorized work order using an unreviewed per-slice spec; prior architecture remains approved. No claim of prior Claude plan approval. Final independent inspection is required, max two inspection rounds/two repair rounds; supplemental separate Codex Standards/Spec reviews. Diagnostics stay outside checkout. Do not represent static review as executed tests. Stop with A-K report before Slice 5.
+
+### Authorized heartbeat repair extension
+
+After the third inspection found S4R3-01, the user explicitly answered "Approved" to one additional repair round and one fresh Claude inspection. This authorizes repair round 3 and inspection round 4, not an open-ended loop or Slice 5 implementation. Preserve the existing 824e261 slice baseline and separate worktrees; the focused repair baseline is 281ba1f.
+
+Retain a due renewal while finalization is running, then renew immediately when finalization settles. Keep the in-flight SQL renewal separate from the finalization barrier so neither waits circularly on the other. Drain renewal and recheck lease loss before accepting completion; release the barrier on success, shutdown, SQL error and failed reconciliation. PostgreSQL locking/fencing remains authoritative, and a database operation or event-loop stall longer than the lease can still cause legitimate ownership loss.
+
+Acceptance: real-PostgreSQL controlled-delay success/failure tests must reproduce the missed-renewal bug before repair and pass afterward; waiting-heartbeat shutdown/backend-death cases must settle without deadlock or false completion; a fast-handler backlog must span at least five lease lifetimes at the minimum 3:1 ratio, with one epoch, one successful attempt/terminal per job and no takeover/abandonment. SQL delay injected by test fixtures is disclosed and is not a throughput measurement. Run affected runtime tests, typecheck, lint, build and full regressions, preserve raw outputs, then independently inspect the committed candidate.

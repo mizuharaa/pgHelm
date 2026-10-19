@@ -45,12 +45,14 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
   let heartbeatError: unknown;
   let active: { jobId: string; attemptId: string } | undefined;
   let cleanExit = false;
-  let finalizing = false;
+  let finalization: Promise<void> | undefined;
   let renewal: Promise<void> = Promise.resolve();
   const heartbeat = (async () => {
     while (!heartbeatStop.signal.aborted) {
       await pause(config.renewMs, heartbeatStop.signal);
-      if (!heartbeatStop.signal.aborted && !finalizing) {
+      // A due renewal waits for finalization; it must not lose an entire interval.
+      while (finalization) await finalization;
+      if (!heartbeatStop.signal.aborted) {
         renewal = renewLease(pool, owned, config.ttlMs).then(() => undefined).catch((error: unknown) => {
           heartbeatError = error; leaseLost.abort();
         });
@@ -133,22 +135,25 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
         }
       }
       // Drain the current renewal before finalization; never queue acceptance behind a failing heartbeat.
-      finalizing = true;
-      await renewal;
-      if (leaseLost.signal.aborted || (signal.aborted && !handlerSucceeded)) break;
+      let finalized!: () => void;
+      finalization = new Promise<void>(resolve => { finalized = resolve; });
       let terminalFailure = false;
       try {
-        if (failure) terminalFailure = (await failAttempt(pool, owned, attemptId, failure)).terminal;
-        else await completeAttempt(pool, owned, attemptId);
-      } catch (error) {
-        // A DB error is never a handler failure. Inspect the exact durable resolution once.
-        const observed = await inspectAttempt(pool, attemptId).catch(() => { throw error; });
-        const matches = observed?.owner === owner && observed?.epoch === owned.epoch
-          && observed?.shard_id === owned.shardId;
-        if (!matches || (failure ? observed.reason_code !== failure || observed.outcome !== 'failure'
-          : observed.outcome !== 'success' || observed.terminal_kind !== 'success')) throw error;
-        terminalFailure = observed.terminal_kind === 'failure';
-      } finally { finalizing = false; }
+        await renewal;
+        if (leaseLost.signal.aborted || (signal.aborted && !handlerSucceeded)) break;
+        try {
+          if (failure) terminalFailure = (await failAttempt(pool, owned, attemptId, failure)).terminal;
+          else await completeAttempt(pool, owned, attemptId);
+        } catch (error) {
+          // A DB error is never a handler failure. Inspect the exact durable resolution once.
+          const observed = await inspectAttempt(pool, attemptId).catch(() => { throw error; });
+          const matches = observed?.owner === owner && observed?.epoch === owned.epoch
+            && observed?.shard_id === owned.shardId;
+          if (!matches || (failure ? observed.reason_code !== failure || observed.outcome !== 'failure'
+            : observed.outcome !== 'success' || observed.terminal_kind !== 'success')) throw error;
+          terminalFailure = observed.terminal_kind === 'failure';
+        }
+      } finally { finalization = undefined; finalized(); }
       active = undefined;
       logger.info({ shardId: owned.shardId, owner, epoch: owned.epoch, jobId: start.jobId, attemptId,
         reason: failure ?? 'success', terminalFailure }, 'Attempt resolved');

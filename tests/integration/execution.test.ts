@@ -42,8 +42,8 @@ beforeAll(async () => {
 });
 afterAll(async () => { await worker?.end(); await admin?.end(); await container?.stop(); });
 
-async function until(check: () => Promise<boolean>) {
-  const deadline = Date.now() + 10000;
+async function until(check: () => Promise<boolean>, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) { if (await check()) return; await delay(15); }
   throw new Error('Execution observation deadline exceeded');
 }
@@ -252,6 +252,117 @@ it('cancels on a real heartbeat lock timeout without recording a handler failure
       WHERE a.job_id=$1`, [job])).rows).toHaveLength(0);
   } finally { await held.query('ROLLBACK'); held.release(); running.stop.abort(); await running.promise.catch(() => undefined); }
 });
+
+it.each(['success', 'failure', 'shutdown', 'backend death'] as const)('regression: handles %s when finalization crosses heartbeat deadlines', async mode => {
+  const shard = nextShard++, job = await publish(shard);
+  // Hold real finalization across two renewal deadlines, ending before lease expiry.
+  await admin.query(`CREATE FUNCTION public.delay_outcome() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pghelm.attempt WHERE attempt_id=NEW.attempt_id
+        AND job_id::text=TG_ARGV[0] AND attempt_no=1) THEN
+        PERFORM pg_sleep(GREATEST(0, (SELECT extract(epoch FROM (expires_at-clock_timestamp()))-0.7
+          FROM pghelm.shard WHERE shard_id=TG_ARGV[1]::integer)));
+      END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER delay_outcome BEFORE INSERT ON pghelm.attempt_outcome
+      FOR EACH ROW EXECUTE FUNCTION public.delay_outcome('${job}','${shard}')`);
+  const stop = new AbortController();
+  let calls = 0;
+  const running = runExecutionWorker(worker, { databaseUrl: workerUrl, poolMax: 4, shardId: shard,
+    ttlMs: 4500, renewMs: 1500, pollMs: 20, handlerTimeoutMs: 2000 }, { 'demo.text': async () => {
+    calls++;
+    if (mode === 'failure' && calls === 1) throw new Error('synthetic failure');
+  } }, stop.signal, logger);
+  void running.catch(() => undefined);
+  try {
+    await until(async () => (await admin.query(`SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+      WHERE datname=current_database() AND wait_event='PgSleep'
+        AND (query LIKE 'SELECT pghelm.complete_attempt%' OR query LIKE 'SELECT pghelm.fail_attempt%')) waiting`)).rows[0]?.waiting);
+    const original = (await admin.query(`SELECT renewed_at::text,extract(epoch FROM (expires_at-clock_timestamp())) remaining
+      FROM pghelm.shard WHERE shard_id=$1`, [shard])).rows[0];
+    expect(Number(original.remaining)).toBeGreaterThan(3.2);
+    if (mode === 'shutdown' || mode === 'backend death') {
+      await delay(1700); // The first heartbeat is now waiting for the delayed finalization.
+      if (mode === 'shutdown') {
+        stop.abort();
+        await running;
+        expect(await terminal(job)).toMatchObject({ kind: 'success' });
+        expect((await admin.query('SELECT owner FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0]?.owner).toBeNull();
+      } else {
+        await admin.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE datname=current_database() AND wait_event='PgSleep' AND query LIKE 'SELECT pghelm.complete_attempt%'`);
+        await expect(running).rejects.toMatchObject({ code: '57P01' });
+        expect(await terminal(job)).toBeUndefined();
+        expect((await admin.query(`SELECT 1 FROM pghelm.attempt a JOIN pghelm.attempt_outcome o USING(attempt_id)
+          WHERE a.job_id=$1`, [job])).rowCount).toBe(0);
+      }
+      expect(calls).toBe(1);
+      return;
+    }
+    await Promise.race([running, until(async () => Boolean(await terminal(job))
+      && (await admin.query('SELECT renewed_at>$2 AS renewed FROM pghelm.shard WHERE shard_id=$1',
+        [shard, original.renewed_at])).rows[0]?.renewed)]);
+    expect(await terminal(job)).toMatchObject({ kind: 'success' });
+    expect(calls).toBe(mode === 'success' ? 1 : 2);
+    expect((await admin.query('SELECT epoch::text FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0]?.epoch).toBe('1');
+    expect((await admin.query(`SELECT o.kind FROM pghelm.attempt a JOIN pghelm.attempt_outcome o USING(attempt_id)
+      WHERE a.job_id=$1 ORDER BY a.attempt_no`, [job])).rows)
+      .toEqual(mode === 'success' ? [{ kind: 'success' }] : [{ kind: 'failure' }, { kind: 'success' }]);
+    stop.abort();
+    await running;
+  } finally {
+    stop.abort(); await running.catch(() => undefined);
+    await admin.query('DROP TRIGGER delay_outcome ON pghelm.attempt_outcome; DROP FUNCTION public.delay_outcome()');
+  }
+});
+
+it('preserves one epoch across a sustained fast-handler backlog for at least five lease lifetimes', async () => {
+  const shard = nextShard++, first = await publish(shard);
+  await admin.query(`SELECT pgque.send($1,'pghelm.job', (j.envelope || jsonb_build_object('jobId',g.id,'idempotencyKey',g.id))::text)
+    FROM pghelm.job j CROSS JOIN (SELECT gen_random_uuid()::text id FROM generate_series(1,499)) g
+    WHERE j.job_id=$2`, [source.queue, first]);
+  await admin.query('SELECT pgque.force_tick($1)', [source.queue]);
+  await admin.query('SELECT pgque.ticker($1)', [source.queue]);
+  expect(await dispatchOnce(admin, source)).toMatchObject({ accepted: 499 });
+  // Controlled SQL latency ensures even a fast host stays busy across many heartbeat deadlines.
+  // This is a scheduling regression, not a throughput benchmark.
+  await admin.query(`CREATE FUNCTION public.backlog_delay() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN PERFORM pg_sleep(0.008); RETURN NEW; END $$;
+    CREATE TRIGGER backlog_delay BEFORE INSERT ON pghelm.attempt_outcome
+      FOR EACH ROW EXECUTE FUNCTION public.backlog_delay()`);
+  const stop = new AbortController();
+  const seen = new Set<string>();
+  const running = runExecutionWorker(worker, { databaseUrl: workerUrl, poolMax: 4, shardId: shard,
+    ttlMs: 600, renewMs: 200, pollMs: 20, handlerTimeoutMs: 2000 }, { 'demo.text': async (_payload, context) => {
+    expect(context.attemptNo).toBe(1);
+    expect(seen.has(context.jobId)).toBe(false);
+    seen.add(context.jobId);
+  } }, stop.signal, logger);
+  void running.catch(() => undefined);
+  try {
+    await Promise.race([running, until(async () => (await admin.query(
+      'SELECT count(*)::int n FROM pghelm.terminal WHERE shard_id=$1', [shard])).rows[0]?.n === 500, 30000)]);
+    expect((await admin.query('SELECT epoch::text FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0]?.epoch).toBe('1');
+    stop.abort(); await running;
+    expect(seen.size).toBe(500);
+    expect((await admin.query('SELECT owner,epoch::text,active_attempt_id FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0])
+      .toEqual({ owner: null, epoch: '2', active_attempt_id: null }); // Release revokes epoch 1.
+    const history = (await admin.query(`SELECT count(*)::int n,
+      bool_and(a.epoch=1 AND a.attempt_no=1 AND o.kind='success' AND t.kind='success') valid,
+      extract(epoch FROM (max(t.accepted_at)-min(a.started_at))) seconds
+      FROM pghelm.attempt a JOIN pghelm.attempt_outcome o USING(attempt_id)
+      JOIN pghelm.terminal t USING(attempt_id) WHERE a.shard_id=$1`, [shard])).rows[0];
+    expect(history).toMatchObject({ n: 500, valid: true });
+    expect(Number(history.seconds)).toBeGreaterThanOrEqual(3);
+    expect((await admin.query('SELECT count(*)::int n FROM pghelm.attempt WHERE shard_id=$1', [shard])).rows[0]?.n).toBe(500);
+    expect((await admin.query('SELECT kind FROM pghelm.coordination_event WHERE shard_id=$1 ORDER BY event_id', [shard])).rows)
+      .toEqual([{ kind: 'acquired' }, { kind: 'released' }]);
+  } finally {
+    stop.abort(); await running.catch(() => undefined);
+    await admin.query('DROP TRIGGER backlog_delay ON pghelm.attempt_outcome; DROP FUNCTION public.backlog_delay()');
+  }
+}, 60000);
 
 it.each(['success', 'failure'] as const)('regression: %s finalization stops after an earlier heartbeat fails', async mode => {
   const shard = nextShard++, job = await publish(shard);

@@ -1804,3 +1804,56 @@ S4R3-01 accepted as a material liveness defect by source inspection. The heartbe
 The explicitly authorized third inspection is used. The configured two repair rounds are also used. No fourth inspection or third repair has been launched. Candidate remains on build/slice4; main and its user package/lock edits remain unchanged. Slice 4 is incomplete; no merge, push, benchmark claim or Slice 5 implementation.
 
 Proposed bounded extension: one repair round and one fresh Claude inspection. First add a real-PostgreSQL regression with controlled finalization timing so a due heartbeat cannot disappear; observe RED. Defer the due renewal until finalization settles, without dropping the existing in-flight-renewal drain or lease-loss check. Ensure shutdown/error paths release any wait and avoid deadlock. Add sustained fast-job coverage at ttlMs=3*renewMs for at least five TTLs, asserting stable epoch, one start and success per job, no abandonment/takeover, and clean shutdown. Run affected cases then the full regression/typecheck/lint/build, save raw outputs, and inspect the new committed candidate. Expected edits: src/execution.ts, tests/integration/execution.test.ts, README.md, docs/slice-4.md, docs/review-log.md and evidence JSON. No SQL, dependency or architecture change is proposed.
+
+## Slice 4 authorized repair round 3: heartbeat liveness
+
+User answered "Approved" to one repair round plus one fresh Claude review. Repair snapshot: e60de06. This uses repair round3 and authorizes inspection round4 only; no Slice5 implementation.
+
+Ponytail applied: change only the worker's existing scheduling boundary, add focused real-PostgreSQL regressions, preserve SQL protocol, dependencies and handler interface. Due renewal waits for a completion barrier; actual SQL renewal remains separate. The barrier is released on every finalization exit.
+
+Observed proof: initial test draft falsely passed because JS Date lost PostgreSQL microseconds. Corrected full-precision comparison reproduced both failures with LEASE_NOT_CURRENT (exit1), then both passed after repair (exit0). Expanded runtime initially30/31 due solely to a wrong test expectation after release; release revokes the epoch by incrementing it. Corrected runtime31/31,73.63s; full171/171,15files,283.87s,zero failures/skips; typecheck/lint/build exit0. Raw commands, intermediate failures and assertions are committed under docs/evidence. No throughput/availability benchmark.
+
+The controlled backlog has500 jobs, instant handlers and8ms injected SQL delay. All500 have one successful attempt and terminal, one ownership epoch during execution, no takeover, and explicit release to epoch2. Its runtime is not a throughput comparison.
+
+### Standards follow-up at e60de06 — complete response
+
+Standards review of **`e60de06e95667269e16eb6d7c68a416032086239`**, delta `281ba1f...HEAD`.
+
+**Hard documented violations:** none found.
+
+The repair follows the authorized extension:
+
+- The finalization barrier is published before draining renewal. `renewal` contains only the SQL operation, so neither promise waits circularly on the other.
+- The outer `finally` clears and resolves the barrier on normal completion, shutdown breaks, SQL exceptions, and failed reconciliation.
+- Heartbeat renews immediately after a pending finalization settles, with no additional interval sleep. Its loop rechecks subsequent barriers and checks shutdown before launching SQL.
+- The existing post-renewal lease-loss guard remains before completion/failure writes. PostgreSQL still controls acceptance through locked ownership/epoch/deadline checks.
+- Scope remains limited to runtime scheduling, focused tests, and the approved plan amendment.
+
+**Judgment smells:** none warrant a change. The nested `try/finally` expresses two distinct obligations—reconciling a database result and unblocking heartbeat—and does not justify another abstraction.
+
+The new tests exercise delayed success/failure, waiting-heartbeat shutdown/backend death, and 500 jobs spanning at least five lease lifetimes. Assertions distinguish epoch 1 during execution from epoch 2 after release, and verify one successful attempt per job without takeover. Fixture SQL delays are explicitly excluded from throughput claims. Existing failed-heartbeat guards and reconciliation tests remain connected coverage.
+
+**Limitations:** static inspection only; no tests executed or files changed. The parent’s reported RED/GREEN evidence is not my runtime verification. Full regression results and the fresh Claude inspection remain separate gates. Long database operations or event-loop stalls can still legitimately outlast a lease.
+
+### Spec follow-up at e60de06 — complete response
+
+**Spec review at `e60de06`: no implementation mismatch or scope creep found in `281ba1f..HEAD`.**
+
+The repair matches `docs/slice-4-plan.md:48`: “Retain a due renewal while finalization is running, then renew immediately when finalization settles.” The heartbeat now awaits the finalization barrier instead of dropping its scheduled renewal.
+
+The separate SQL-renewal promise satisfies “neither waits circularly on the other.” Finalization awaits only the existing renewal, checks lease loss, and releases its barrier through `finally`, including shutdown, SQL failure, and reconciliation failure. PostgreSQL fencing remains unchanged.
+
+The added tests correspond to the extension’s acceptance criteria (`:50`):
+
+- Real PostgreSQL trigger delays exercise success and failure finalization across heartbeat deadlines.
+- Shutdown and backend termination exercise exit paths while renewal is waiting.
+- A 500-job backlog uses the minimum 3:1 ratio, checks at least five lease lifetimes, one attempt/success per job, and no takeover or abandonment.
+- Epoch `1` is checked before shutdown; epoch `2` after explicit release correctly reflects revocation.
+
+The injected SQL delay is explicitly labeled a scheduling regression, not throughput evidence. No SQL migration, dependency, or next-slice feature was added.
+
+**Outstanding proof:** the exact corrected candidate’s runtime rerun, full regression, build gates, evidence refresh, and fresh Claude inspection remain required. The earlier 30/31 run does not establish full passage.
+
+Read-only static review; no tests executed or files edited. The previous reviews missed the dropped-renewal defect, so their clean findings should not be treated as validation of the old scheduler.
+
+Host disposition: no new material findings from either axis. All requested host proof now passes at the exact candidate; this does not replace the fresh Claude review. Main remains824e261 with the original user package/lock changes.

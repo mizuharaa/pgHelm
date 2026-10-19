@@ -2,7 +2,7 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 4 remains incomplete on `build/slice4`. The authorized third Claude inspection found a heartbeat scheduling defect under sustained fast-job load: renewals due during finalization can be dropped. Existing proof is 165 full-suite tests before the last narrow repair and 27 affected-path tests afterward; neither covers this new finding. Repair and fresh inspection are pending a bounded loop extension. Slice 3 remains the last completed review gate. Watchdogs and comparative benchmarks remain deferred.**
+**Status: Slice 4 execution/retries and the heartbeat scheduling repair are implemented on `build/slice4`. The final candidate passed all 171 tests plus typecheck/lint/build; fresh independent Claude acceptance is pending. Slice 3 remains the last completed review gate. Watchdogs and comparative benchmarks remain deferred.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 
@@ -48,6 +48,8 @@ An execution worker checks EXECUTE permission on all six transitions before clai
 Execution uses at most three durable starts per job. Handler failures wait 1s then 2s before retry; crashes wait for lease expiry. A retrying head blocks that shard until success or terminal failure. No PgQue retry occurs after durable dispatch. Inspect `pghelm.attempt_outcome` and `pghelm.terminal` for failure codes and outcomes. A `LEASE_EXPIRED` terminal means the attempt budget was exhausted with unknown handler results, not proof that no external effect happened.
 
 `WORKER_POLL_MS` defaults to 100 and `HANDLER_TIMEOUT_MS` to 30000. Ctrl+C stops new work and requests cancellation, with a one-second cooperative drain. A successfully settled handler can complete under its still-valid lease before release. A canceled/rejected or still-running handler leaves its durable intent for expiry. Library consumers must honor cancellation to release their own resources: timers/sockets can keep their process alive after the loop stops, and another owner can retry after expiry while an old external effect is still running. No replacement is scheduled inside that stopped worker. The bundled CLI only exposes the deterministic demo handler. Leases fence accepted database writes, not external effects or synchronous user code. Handlers must use the stable idempotency scope/key with any external service that supports deduplication.
+
+A lease renewal that becomes due during completion waits for that operation to settle and then runs immediately. Completion first drains any in-flight renewal and rejects known lease loss. This avoids dropped renewal intervals; it cannot guarantee ownership across a database operation or event-loop stall longer than the lease. PostgreSQL remains the authority for accepting writes.
 
 A lost start reply is reconciled only when its exact attempt token exists durably. If the call instead committed terminalization of an exhausted head, no new attempt token exists: the worker exits and its replacement waits for lease expiry. Durable head advancement is preserved; immediate reconciliation of this terminalization reply is intentionally deferred.
 

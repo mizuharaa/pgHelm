@@ -1,6 +1,6 @@
 # Slice 4 — Job execution and bounded retries
 
-Slice 4 is incomplete. The authorized third Claude inspection returned REVISE with one accepted high-severity heartbeat scheduling defect. Product/test snapshot 5104be3 is unchanged. Prior passing tests did not cover sustained fast-job finalization overlapping renewal deadlines. No runtime reproduction or repair of this finding has run; the repair/inspection budget requires an extension. No performance claim follows from correctness-test duration.
+Slice 4 repaired candidate e60de06 has passed the full 171-test suite (283.87s), all 31 runtime tests, typecheck, lint and build. The user authorized one additional repair and fresh Claude inspection after S4R3-01; that repair is now tested, with fourth inspection pending. This is not yet a completed review gate. Correctness-test duration and injected SQL delay do not establish throughput.
 
 ## A. What we built
 
@@ -28,7 +28,7 @@ flowchart LR
   W[Replacement after lease expiry] --> S
 ```
 
-Finalization first drains an in-flight lease renewal and checks lease loss, then performs fenced SQL. Shutdown may finalize a handler that settled successfully within the drain window while its lease remains current; cancellation rejection or an unsettled handler leaves an intent for expiry. This local sequencing prevents a failed heartbeat from being ignored; PostgreSQL row locking remains the ownership authority. A lost COMMIT reply is reconciled by exact attempt identity and durable outcome, never by blindly rerunning a handler. Only the original in-memory invocation may reconcile an unresolved start token before its first handler call. If a start call instead committed exhaustion terminalization, no new attempt token exists; a lost reply makes the process exit and await replacement after lease expiry. Durable progress is preserved, but immediate reconciliation of that response is not implemented.
+Finalization publishes a completion barrier, drains an in-flight SQL renewal and checks lease loss, then performs fenced SQL. A heartbeat due during that barrier waits and renews immediately afterward rather than discarding its interval. Every exit clears/resolves the barrier; the renewal promise never includes a wait on finalization, avoiding a circular wait. Shutdown may finalize a handler that settled successfully within the drain window while its lease remains current; cancellation rejection or an unsettled handler leaves an intent for expiry. This local sequencing prevents a failed heartbeat from being ignored; PostgreSQL row locking remains the ownership authority. A lost COMMIT reply is reconciled by exact attempt identity and durable outcome, never by blindly rerunning a handler. Only the original in-memory invocation may reconcile an unresolved start token before its first handler call. If a start call instead committed exhaustion terminalization, no new attempt token exists; a lost reply makes the process exit and await replacement after lease expiry. Durable progress is preserved, but immediate reconciliation of that response is not implemented.
 
 ## D. Database changes
 
@@ -74,6 +74,11 @@ Host observed so far (exit 0 unless stated):
 | `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-repair.json` | **165/165 passed**, 15 files, zero failures/skips; **255.84s**, exit 0. | Entire suite after Claude shutdown-drain and original-error-preservation repairs; executable product matches `3d5eb1e`. |
 | `pnpm exec vitest run tests/integration/execution.test.ts tests/integration/execution-cli.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-final-focused.json` | **27/27 passed**, 2 files, zero failures/skips; **52.30s**, exit 0. | All affected runtime and actual CLI cases after the final contract/permission-preflight repair at `5104be3`. |
 
+| `pnpm exec vitest run tests/integration/execution.test.ts -t "crosses heartbeat deadlines" --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-heartbeat-red-precise.json` | RED: 2 failed with LEASE_NOT_CURRENT, 26 deliberately filtered; exit 1. Same focused command after repair: 2 passed, exit 0. | Reproduces missed renewal after success/failure using real PostgreSQL delays; confirms repair. |
+| `pnpm exec vitest run tests/integration/execution.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-heartbeat-runtime-final.json` | 31/31 passed, zero skipped; 73.63s, exit 0. | Full runtime, pending-heartbeat shutdown/backend death, sustained backlog, existing renewal-failure/reconciliation/crash regressions. |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-heartbeat-full.json` | **171/171 passed**, 15 files, zero failures/skips; **283.87s**, exit 0. | Entire final candidate e60de06, including actual CLI and all prior slices. |
+| `pnpm typecheck`; `pnpm lint`; `pnpm build` | Final exits 0. | Strict types, lint and compiled final runtime. |
+
 The five-job smoke tests wiring and correctness only. It is not a throughput or capacity result. Raw commands and test assertions are in [slice-4-commands.json](evidence/slice-4-commands.json) and [slice-4-tests.json](evidence/slice-4-tests.json). Typecheck, lint and build passed again after the final repair. One mistargeted `-t "same shard"` invocation selected zero tests; it is recorded but does not count as proof. Builder-specific focused runs are supplemental, not substitutes for host verification. The shutdown runtime repair justified a second full run; the subsequent narrow startup check and handler-contract clarification reran all affected runtime/CLI cases. No full166-test run is claimed.
 
 ## G. Failure audit
@@ -86,7 +91,7 @@ Claude round 1 found one medium issue: shutdown discarded successfully settled h
 
 Claude round 2 requested an explicit handler completion/cancellation contract and stronger effect evidence, documented start-during-shutdown cost, and missing-function-grant preflight. These repairs add the contract/effect test, conservative-window documentation and six-function permission check. The missing-grant test ran RED before repair; the builder's full runtime26/26 passed afterward. Host final affected-path verification passed27/27, along with typecheck/lint/build. These repairs received the explicitly authorized third Claude inspection, which returned REVISE for S4R3-01. The two repair rounds and three authorized inspections are used; no Claude approval is claimed.
 
-Unresolved S4R3-01 (high): a heartbeat that wakes during finalization is dropped and sleeps for another full renewal interval. Two such skips can exhaust the default 3:1 lease TTL/renewal interval. PostgreSQL fencing remains intact, but unnecessary expiration can repeat effects and spend attempt budget. This is source-confirmed, not yet reproduced in a runtime test. The inspector's estimated probability is not a measured result. Proposed repair retains the pending renewal and runs it after finalization, with explicit shutdown/error handling; a controlled race regression and sustained-backlog test must fail before repair and pass afterward.
+S4R3-01 repaired: retain a due heartbeat behind a finalization promise and renew immediately when it settles. The actual SQL-renewal promise remains separate; drain/check/finalization/reconciliation share an outer finally that always releases the barrier. Two precise-timestamp regressions failed on old code with LEASE_NOT_CURRENT and passed after repair. Waiting-heartbeat shutdown/backend death and a 500-job backlog also pass. The backlog uses a 600ms TTL/200ms renewal interval and injected 8ms completion SQL delay, checks at least five lease lifetimes, one successful attempt per job, epoch1 during execution, and epoch2 only after release; no takeover occurs. This is correctness evidence, not a capacity result. An initial timestamp test falsely passed because JS Date truncated PostgreSQL microseconds; the corrected test compares full-precision database text. Another test initially expected epoch1 after release; that oracle was corrected to the documented revocation behavior. Both intermediate outputs are retained. Codex Standards/Spec found no new issues at e60de06; fresh Claude inspection remains pending.
 
 Limits: arbitrary synchronous CPU code cannot be interrupted by AbortSignal; asynchronous handlers must release their own resources. Timers/sockets can keep a library consumer's process alive after the loop settles, permitting external-effect overlap with a replacement after expiry. The guarantee is no replacement invocation inside that stopped worker; it is not global physical execution exclusion. The bundled CLI has only the deterministic handler. Lease fencing protects accepted database writes, not arbitrary external effects. Test fixture idempotency is not proof that a remote service supports the same contract. No watchdog, load benchmark, retention deletion, long-held-xmin test or production availability test is included. Invariants 1–6 and 8–9 have bounded local test evidence across slices; retention safety has no destructive implementation yet, and invariant 10 prohibits performance conclusions until a reproducible benchmark exists.
 
@@ -114,10 +119,10 @@ Each integration suite creates its own disposable pinned PostgreSQL container. T
 
 ## J. Current project status
 
-- Implemented but incomplete: Slice 4 SQL, CLI, runtime, shutdown-drain repair and permission preflight; heartbeat liveness defect remains unresolved.
-- Tested: 165-test full regression after the first repair; all27 affected runtime/CLI cases after the second repair; final typecheck/lint/build passed. Exact distinction recorded above.
-- Reviewed with unresolved finding: Codex follow-ups found no residual issue in the prior repair delta; the third Claude inspection found S4R3-01. No independent approval.
-- Blocked for closeout: one material runtime defect and exhausted authorized repair/inspection budget. Proposed extension is one repair round plus one fresh Claude inspection. No infrastructure blocker or comparative speedup claim.
+- Implemented: Slice 4 SQL, CLI, runtime and all three repair rounds, including retained heartbeat scheduling. Final independent acceptance pending.
+- Tested: final171/171 full regressions,31/31 runtime cases, and typecheck/lint/build at e60de06. Historical165/27 counts remain separate records.
+- Partially reviewed: S4R3-01 reproduced and repaired; final Codex Standards and Spec report no new issues. The authorized fourth Claude inspection remains pending; no independent approval yet.
+- Closeout gate: complete the already-authorized fourth Claude inspection. No new permission or infrastructure blocker for that review. No comparative speedup claim.
 - Deferred: Slice 5 supervisor/reconciliation, Slice 6 telemetry/backpressure, Slice 7 comparative benchmarks and long-running stress tests.
 
 ## K. Next slice proposal
@@ -126,4 +131,4 @@ Slice 5 adds an independent watchdog process role using the existing shard arbit
 
 The detailed [Slice 5 proposal](slice-5-plan.md) is unapproved and must follow Slice 4 repair and acceptance.
 
-**STOP — Awaiting one repair-round and one inspection-round extension for Slice 4. Slice 5 has not started.**
+**Final independent inspection pending; Slice 5 has not started and requires separate approval.**

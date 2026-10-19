@@ -1,6 +1,6 @@
 # Slice 4 — Job execution and bounded retries
 
-Review candidate; host verification is complete and final independent Claude inspection is pending. No performance claim follows from correctness-test duration.
+Repair candidate after Claude round 1; shutdown-drain repair verification and fresh independent inspection are pending. No performance claim follows from correctness-test duration.
 
 ## A. What we built
 
@@ -26,7 +26,7 @@ flowchart LR
   W[Replacement after lease expiry] --> S
 ```
 
-Finalization first drains an in-flight lease renewal and checks cancellation, then performs fenced SQL. This local sequencing prevents a failed heartbeat from being ignored; PostgreSQL row locking remains the ownership authority. A lost COMMIT reply is reconciled by exact attempt identity and durable outcome, never by blindly rerunning a handler. Only the original in-memory invocation may reconcile an unresolved start token before its first handler call.
+Finalization first drains an in-flight lease renewal and checks lease loss, then performs fenced SQL. Shutdown may finalize a handler that settled successfully within the drain window while its lease remains current; cancellation rejection or an unsettled handler leaves an intent for expiry. This local sequencing prevents a failed heartbeat from being ignored; PostgreSQL row locking remains the ownership authority. A lost COMMIT reply is reconciled by exact attempt identity and durable outcome, never by blindly rerunning a handler. Only the original in-memory invocation may reconcile an unresolved start token before its first handler call. If a start call instead committed exhaustion terminalization, no new attempt token exists; a lost reply makes the process exit and await replacement after lease expiry. Durable progress is preserved, but immediate reconciliation of that response is not implemented.
 
 ## D. Database changes
 
@@ -78,7 +78,9 @@ Examined: handler exception/timeout, unknown handler, expired/wrong ownership, c
 
 Reproduced and repaired during development: retry due-state CHECK violation; a failed terminal incorrectly reported as already completed; uppercase valid UUID rejected by textual comparison; and finalization racing a failed lease renewal. The UUID repair normalizes only the identity comparison, preserving payload/idempotency data. The renewal repair drains the in-flight renewal and suppresses new renewals during finalization. Codex Standards found zero violations; Codex Spec identified a missing same-shard two-executor test, now added and passed with separate restricted pools and an observed PostgreSQL acquisition transaction. Independent final Claude review is pending.
 
-Limits: arbitrary synchronous CPU code cannot be interrupted by AbortSignal; asynchronous handlers must release their own resources. Lease fencing protects accepted database writes, not arbitrary external effects. Test fixture idempotency is not proof that a remote service supports the same contract. No watchdog, load benchmark, retention deletion, long-held-xmin test or production availability test is included. Invariants 1–6 and 8–9 have bounded local test evidence across slices; retention safety has no destructive implementation yet, and invariant 10 prohibits performance conclusions until a reproducible benchmark exists.
+Claude round 1 found one medium issue: shutdown discarded successfully settled handler results, spending retry budget and delaying replacement unnecessarily. The runtime lane reproduced it, repaired success-only finalization during the drain, and passed 25 real-PostgreSQL runtime tests. Two additional regressions reproduced and fixed reconciliation errors masking the original transition error. Correlated lifecycle logs were added. Three low findings are dispositioned in the review log: retain the existing bounded failure code plus explicit unknown-handler diagnostic; document fail-closed terminalization response loss; and clarify cancellation limits without forcing process exit. Host full repair-suite proof and fresh inspection are pending.
+
+Limits: arbitrary synchronous CPU code cannot be interrupted by AbortSignal; asynchronous handlers must release their own resources. Timers/sockets can keep a library consumer's process alive after the loop settles, permitting external-effect overlap with a replacement after expiry. The guarantee is no replacement invocation inside that stopped worker; it is not global physical execution exclusion. The bundled CLI has only the deterministic handler. Lease fencing protects accepted database writes, not arbitrary external effects. Test fixture idempotency is not proof that a remote service supports the same contract. No watchdog, load benchmark, retention deletion, long-held-xmin test or production availability test is included. Invariants 1–6 and 8–9 have bounded local test evidence across slices; retention safety has no destructive implementation yet, and invariant 10 prohibits performance conclusions until a reproducible benchmark exists.
 
 ## H. What I should understand
 
@@ -104,9 +106,9 @@ Each integration suite creates its own disposable pinned PostgreSQL container. T
 
 ## J. Current project status
 
-- Complete implementation: Slice 4 SQL, runtime and CLI.
+- Complete implementation: Slice 4 SQL, CLI and runtime shutdown-drain repair.
 - Tested: full 160-test regression, final 21-test runtime suite, focused SQL, CLI and compile/lint gates described above.
-- Partially reviewed: Codex axes completed with the Spec test repair; independent final Claude inspection pending.
+- Partially reviewed: Codex axes completed with the Spec test repair; Claude round 1 REVISE, runtime repair implemented, host full repair proof and fresh inspection pending.
 - Blocked: no current infrastructure blocker; no comparative speedup claim is established.
 - Deferred: Slice 5 supervisor/reconciliation, Slice 6 telemetry/backpressure, Slice 7 comparative benchmarks and long-running stress tests.
 

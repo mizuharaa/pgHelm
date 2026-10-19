@@ -107,7 +107,7 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
         try {
           let result = await Promise.race([invocation, interrupted]);
           if (result === 'interrupted') {
-            // A Promise cannot forcibly stop user code. Never schedule its replacement in this process.
+            // A Promise cannot forcibly stop user code. Never schedule its replacement in this worker.
             const drained = await Promise.race([invocation, delay(1000).then(() => 'unsettled' as const)]);
             if (leaseLost.signal.aborted) break;
             if (drained === 'unsettled') {

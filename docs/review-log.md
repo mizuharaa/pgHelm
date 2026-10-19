@@ -1556,3 +1556,72 @@ Independent Spec reviewer follow-up, complete response:
 > Read-only review of 64d20bf..7d91efc; I executed no tests. Runtime proof remains pending the host's current 21-case run. The earlier all-skipped invocation establishes nothing.
 
 Host evidence now complete: full160/160,15files,254.86s; final runtime21/21,39.28s; no failures/skips in either actual run. Typecheck/lint/build passed, with final test addition typecheck/lint rerun. One wrong test-name filter selected zero tests and is explicitly excluded from proof. Commands and raw test JSON are committed under docs/evidence/slice-4-*.json. No throughput benchmark ran. One additive test repair, no production-code changes after the two-axis candidate64d20bf.
+
+## Slice 4 Claude final inspection ? round 1
+
+Snapshot a3f42be, baseline824e261; result: C:\Users\Khang\tmp\pghelm-slice4-inspect-1\claudex-p2oxv_74\result.json. Requested model/effort: CLI defaults. Observed claude-opus-5-5. Completed in 228.77s. Verdict REVISE. Static inspection, no tests run by Claude.
+
+Complete response:
+
+```json
+{
+  "verdict": "REVISE",
+  "summary": "I found no defect in the SQL fencing or retry policy. In migration 0004, fail_attempt, the replaced start_attempt, complete_attempt and acquire_lease all lock the shard row FOR NO KEY UPDATE and check database time, owner, epoch and attempt identity. They also enforce the three-start cap: failures retry after 1s then 2s, crashes are abandoned, and the head is terminalized before the shard advances. History is preserved and the terminal-to-outcome foreign key is correct. The constraint names dropped by the migration match the names PostgreSQL generates for 0003. The worker grant is narrow. One medium runtime defect remains. Graceful shutdown never records a handler that has finished: the one-second drain only limits how long the worker waits, and the worker always exits afterwards. A graceful restart therefore throws away a successful result. It also keeps the lease (the successor waits the full TTL), runs the handler again, and spends the retry budget. README and the slice report suggest the opposite. The low-severity findings cover how unknown handlers are recorded, logging gaps, a lost terminalization reply, and forcing the process to exit after an unsettled handler.",
+  "findings": [
+    {
+      "id": "S4-01",
+      "severity": "medium",
+      "path": "src/execution.ts",
+      "evidence": "Lines ~103-110 and ~117-119: when shutdown aborts `stopping`, `result === 'interrupted'`. The code then waits up to 1s (`drained`), but runs `if (stopping.aborted) break;` before it looks at `drained`, so a handler that settles successfully inside the drain is never recorded. The same thing happens if the handler resolved just before the signal: both the `if (stopping.aborted) break;` after the race and the one after `await renewal` skip finalization. Because `active` is still true, the `finally` block skips releaseLease. Failure scenario: SIGTERM arrives while the demo handler (or any quick async handler) has finished or is finishing. No outcome is committed and the lease is held until the TTL runs out (15s by default). The successor's acquire_lease records the attempt as `abandoned` and reruns the handler. Three graceful restarts during in-flight work terminalize a job whose handler actually succeeded as `failure/LEASE_EXPIRED`, and each restart repeats the external effect. This contradicts plan item 7 ('allows a bounded one-second cooperative drain'; only 'an unsettled handler leaves the intent for lease expiry') and README ('A still-running handler leaves its durable intent for expiry'). No test covers cooperative or settled-handler shutdown; the only shutdown test uses a handler that never settles.",
+      "fix": "Stop on shutdown only when the lease is lost or the handler did not settle. If the handler settled with success inside the drain, the timeout did not fire and `leaseLost` is not aborted, run the normal fenced completeAttempt; leave the heartbeat running until finalization ends. Then set `active=false` so the lease is released. Exit as now, leaving the intent, only for `drained === 'unsettled'`, lease loss, or a settled abort/rejection caused by the cancellation. Add a runtime test: a handler resolves during the drain window after stop.abort(). Assert one success terminal, a released lease, and no second invocation by a replacement worker."
+    },
+    {
+      "id": "S4-02",
+      "severity": "low",
+      "path": "src/execution.ts",
+      "evidence": "An unknown handler is recorded as `failure = 'HANDLER_ERROR'`, the same durable reason_code as a handler exception. Migration 0004 has no separate code, so the attempt_outcome/terminal rows cannot tell 'no registered handler' from 'handler threw'. The only signal is a warn log (`reason: 'unknown_handler'`), and that log omits shardId and epoch. The plan asks for unknown handlers to terminate 'with a diagnosable fixed code', and item 8 asks lifecycle logs to correlate shard/job/attempt/epoch. Also, no log records lease acquisition, a committed start intent, or the HANDLER_DID_NOT_STOP / shutdown-with-active-intent exits.",
+      "fix": "Add a bounded reason such as `HANDLER_NOT_FOUND` to the CHECKs and the fail_attempt allow-list in 0004. 0004 is not yet released, so it can still be edited before release; otherwise use a follow-up migration. Map unknown handlers to that code and assert it in the 'bounds unknown handler failures' test. Add shardId/owner/epoch to the 'Handler unavailable' log. Add fixed-code logs for lease acquired, attempt started (job/attempt/attemptNo/epoch), and exit while an intent is still active."
+    },
+    {
+      "id": "S4-03",
+      "severity": "low",
+      "path": "src/execution.ts",
+      "evidence": "The start reconciliation only handles a lost reply that left a durable attempt row with this token. Sometimes the start call committed a terminalization of an exhausted head (start_attempt returns 'terminalized' and inserts no attempt row for the new token); the SQL test covers the lost COMMIT for this case. If that reply is lost, `inspectAttempt` returns null and the original error is rethrown. The worker exits without releasing the lease (`cleanExit` stays false), and the successor waits the full TTL. Durable state stays correct, but the runtime does not reconcile this lost reply, contrary to the plan's reconcile-after-lost-reply intent. If inspectAttempt itself throws, it also hides the original error.",
+      "fix": "On a start error where no attempt is observed, check the shard state on the same lease (for example, call startAttempt again with a fresh token; a fenced retry is safe because nothing was authorized) before giving up. Alternatively, document that the process exits by design here. Keep the original error if the inspect call fails."
+    },
+    {
+      "id": "S4-04",
+      "severity": "low",
+      "path": "src/cli.ts",
+      "evidence": "runExecutionWorker can return or throw while a handler is still running: graceful shutdown after an unsettled 1s drain, or HANDLER_DID_NOT_STOP after a timeout. The CLI then only ends the pool and sets `process.exitCode = 1`. It never calls process.exit, so a handler holding timers or sockets keeps the process alive with no lease renewal. After expiry another worker can take the shard and rerun the same job while the old process's handler is still running. The bundled demo handler cannot do this, but the documented guarantee ('no overlapping replacement work') depends on the process actually dying.",
+      "fix": "In the worker command path, after runExecutionWorker settles with an unsettled handler (HANDLER_DID_NOT_STOP, or a shutdown that left an active intent), flush the logger and call process.exit with a nonzero or zero code as appropriate, so asynchronous handler work is guaranteed to stop before the lease can expire. Document this in README."
+    }
+  ],
+  "coverage": [
+    "docs/slice-4-plan.md (all clauses) against the implementation",
+    "migrations/0004-execution.sql in full, compared with migrations/0003-leases.sql: generated constraint names, foreign keys, CHECKs, lock_owned_shard reuse, start/complete/acquire replacements, fail_attempt retry/exhaustion arithmetic and idempotent replay paths",
+    "src/leases.ts typed API, the inspectAttempt projection and the transaction wrapper in src/db.ts (timeouts, rollback, discard handling)",
+    "src/execution.ts: lease acquisition, heartbeat/finalizing gate, start reconciliation, handler timeout/interrupt/drain, failure/success reconciliation, release conditions",
+    "src/handlers.ts, src/envelope.ts (jobType literal; re-validation of the stored jsonb envelope), src/config.ts worker config bounds, src/worker.ts lease-only worker",
+    "src/cli.ts worker wiring, config parsing, safe error mapping and exit behaviour",
+    "infra/worker-role.sql grant change; src/migrate.ts migration discovery",
+    "tests/integration/execution-sql.test.ts, execution.test.ts, execution-cli.test.ts, tests/helpers/execution-child.mjs, leases.test.ts delta",
+    "README.md, AGENTS.md, .env.example, docs/slice-4.md, docs/review-log.md additions, docs/evidence/*.json (read for claims, not re-verified)"
+  ],
+  "limitations": [
+    "Static review only: I ran no tests, SQL, containers or builds, and the test results in docs/evidence are the host's claims, not verified by me",
+    "I did not read tests/helpers/commit-proxy.js, src/dispatcher.ts in full, or tests/integration/worker.test.ts, apart from their role as callers",
+    "I did not check how PostgreSQL behaves at runtime under real contention beyond reasoning about the source; I did not assess Node AbortSignal.any memory behaviour",
+    "The full 160-test suite predates the added contention test (7d91efc); only the runtime file was rerun after it, as the evidence states"
+  ]
+}
+```
+
+Host dispositions (repair round 1):
+
+- S4-01 accepted. Add a failing real-PG cooperative-shutdown test, then preserve a successful settled handler through fenced finalization and release while keeping lease-loss rejection. A cancellation rejection or unsettled handler still leaves the intent for expiry.
+- S4-02 accepted for missing correlation/lifecycle logs. Retain the existing bounded database HANDLER_ERROR code plus explicit unknown_handler diagnostic log: the plan requires a diagnosable fixed code, not a distinct SQL code for each handler failure. No additional SQL migration or reason enum is necessary for the sole demo handler. Add shard/owner/epoch to unknown-handler logs and logs for ownership, start and active-intent exit.
+- S4-03 choose the documented fail-closed alternative. A lost terminalization reply can commit head advancement without this invocation token; the worker exits, leaves the lease until expiry and never runs an unauthorized handler. This is safe with bounded recovery delay, not immediate runtime reconciliation. Preserve original database error if inspection also fails.
+- S4-04 decline forced process.exit. The plan guarantees no overlapping replacement within the same worker, not global cancellation of old external effects. The CLI exposes only the bundled synchronous demo handler, which cannot retain sockets/timers. Library consumers with uncooperative asynchronous handlers may retain resources after the loop settles; a replacement can overlap effects after expiry. Document this explicitly; process isolation/hard cancellation is a separate future design, and forcing process.exit cannot guarantee exclusion after an earlier lease loss.
+
+Fresh Claude inspection is required after the runtime repair and proof reruns. One of two inspection rounds used; no approval claimed.

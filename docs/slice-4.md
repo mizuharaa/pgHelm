@@ -1,6 +1,6 @@
 # Slice 4 — Job execution and bounded retries
 
-Review candidate; full-suite and final independent inspection results are pending below. No performance claim follows from correctness-test duration.
+Review candidate; host verification is complete and final independent Claude inspection is pending. No performance claim follows from correctness-test duration.
 
 ## A. What we built
 
@@ -67,14 +67,16 @@ Host observed so far (exit 0 unless stated):
 | `pnpm build` | Passed | CLI/library compile. |
 | `pnpm exec vitest run tests/integration/execution-sql.test.ts tests/integration/leases.test.ts tests/integration/migrations.test.ts --reporter=verbose` | 50/50 passed, 3 files; 54.54s Vitest duration. | Retry SQL, old lease invariants and migrations coexist on real pinned PostgreSQL. |
 | `pnpm exec vitest run tests/integration/execution-cli.test.ts --reporter=verbose` | RED: unknown worker command before CLI wiring; GREEN: 1/1 passed, 13.54s. | Five published jobs reach five unique accepted successes through the actual CLI using restricted worker credentials, then clean shutdown and idle dispatch. |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4.json` | 160/160 passed, 15 files, zero failures/skips; 254.86s. | Integrated regressions at product snapshot `64d20bf`, before one additive contention test. |
+| `pnpm exec vitest run tests/integration/execution.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-runtime-final.json` | 21/21 passed, zero failures/skips; 39.28s. | Complete runtime rerun after the contention test at `7d91efc`, including both repaired defects, lost replies and process crashes. |
 
-The five-job smoke tests wiring and correctness only. It is not a throughput or capacity result. Full-suite results and raw command/test evidence will be added after the integrated run. Builder-specific focused runs are supplemental, not substitutes for host verification.
+The five-job smoke tests wiring and correctness only. It is not a throughput or capacity result. Raw commands and test assertions are in [slice-4-commands.json](evidence/slice-4-commands.json) and [slice-4-tests.json](evidence/slice-4-tests.json). Typecheck and lint passed again after the final test addition. One mistargeted `-t "same shard"` invocation selected zero tests; it is recorded but does not count as proof. Builder-specific focused runs are supplemental, not substitutes for host verification. No second full run was needed for a test-only addition; all affected runtime tests were rerun.
 
 ## G. Failure audit
 
 Examined: handler exception/timeout, unknown handler, expired/wrong ownership, competing success/failure, lock-wait expiry, rollback/backend death, lost start/success/failure COMMIT replies, repeated process kills before completion and after a simulated effect, cooperative/uncooperative shutdown, poison heads, and migration over prior history.
 
-Reproduced and repaired during development: retry due-state CHECK violation; a failed terminal incorrectly reported as already completed; uppercase valid UUID rejected by textual comparison; and finalization racing a failed lease renewal. The UUID repair normalizes only the identity comparison, preserving payload/idempotency data. The renewal repair drains the in-flight renewal and suppresses new renewals during finalization. Independent final review is pending.
+Reproduced and repaired during development: retry due-state CHECK violation; a failed terminal incorrectly reported as already completed; uppercase valid UUID rejected by textual comparison; and finalization racing a failed lease renewal. The UUID repair normalizes only the identity comparison, preserving payload/idempotency data. The renewal repair drains the in-flight renewal and suppresses new renewals during finalization. Codex Standards found zero violations; Codex Spec identified a missing same-shard two-executor test, now added and passed with separate restricted pools and an observed PostgreSQL acquisition transaction. Independent final Claude review is pending.
 
 Limits: arbitrary synchronous CPU code cannot be interrupted by AbortSignal; asynchronous handlers must release their own resources. Lease fencing protects accepted database writes, not arbitrary external effects. Test fixture idempotency is not proof that a remote service supports the same contract. No watchdog, load benchmark, retention deletion, long-held-xmin test or production availability test is included. Invariants 1–6 and 8–9 have bounded local test evidence across slices; retention safety has no destructive implementation yet, and invariant 10 prohibits performance conclusions until a reproducible benchmark exists.
 
@@ -103,8 +105,8 @@ Each integration suite creates its own disposable pinned PostgreSQL container. T
 ## J. Current project status
 
 - Complete implementation: Slice 4 SQL, runtime and CLI.
-- Tested: focused SQL, CLI and compile/lint gates described above.
-- Partially tested: integrated full regression and independent final inspection pending.
+- Tested: full 160-test regression, final 21-test runtime suite, focused SQL, CLI and compile/lint gates described above.
+- Partially reviewed: Codex axes completed with the Spec test repair; independent final Claude inspection pending.
 - Blocked: no current infrastructure blocker; no comparative speedup claim is established.
 - Deferred: Slice 5 supervisor/reconciliation, Slice 6 telemetry/backpressure, Slice 7 comparative benchmarks and long-running stress tests.
 

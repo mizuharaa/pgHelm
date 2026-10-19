@@ -1492,3 +1492,67 @@ Complete response:
 Host closeout: three of five plan-review rounds, one of two repair rounds and two of two final inspection rounds used. Plan remains the exact approved SHA256 c72dabd8ddb9c2482043cea3584d60c957041c3bd1fa46d2f457e7c8f316358e. All final proof commands pass; 126/126 full tests and 32/32 focused tests, no failures or skipped full-suite cases. Two reproduced privilege issues repaired; no transition algorithm changes during repair. No dependencies added.
 
 After this inspection, only README, this append-only review log and the Slice 3 report receive final status/report text. These documentation-only closeout edits were not independently reinspected. Product, SQL, grants, tests and proof evidence remain the inspected versions; verify with `git diff 7644d20 HEAD -- src migrations infra tests package.json pnpm-lock.yaml docs/evidence`. No later-slice implementation, manual Compose walkthrough, POSIX signal-delivery validation, throughput benchmark, production availability proof or external side-effect guarantee is claimed. Main's pre-existing package.json/pnpm-lock.yaml edits are preserved and excluded from this committed-candidate verification. Slice 4 requires explicit user approval.
+
+## Slice 4 authorization and independent review contract
+
+The subsequent user request, "When will the run succeeds? Speedrun the build", authorized the next build slice. Scope is `docs/slice-4-plan.md`, baseline `824e261`; original stop before Slice 5 remains. Host/builders are Codex, independent final inspector is fresh Claude via the installed claudex-loop `codex-build` runner. This is a standalone authorized work order with an unreviewed per-slice spec, not a claim of independent Claude plan approval. Requested model/effort: CLI defaults; observed identity must come from the result. Limits: two final inspections and two repair rounds. No inspection opt-out. Diagnostics stay outside the repository.
+
+SQL and runtime builders used separate worktrees and authored disjoint files; host cherry-picked their commits and added CLI wiring, smoke and reports. Main's pre-existing package/lock changes were untouched. Earlier development review reproduced and repaired uppercase UUID identity comparison and success/failure finalization after heartbeat failure. Three regression cases ran RED then GREEN in the runtime lane. SQL development also repaired retry-state CHECK handling and false success reconciliation of failure terminals. Host full verification follows these focused checks.
+
+## Slice 4 Codex Standards review at 64d20bf
+
+Read-only reviewer `/root/codex_qa`; complete report:
+
+> **Standards review: 0 hard violations; 0 warranted smell findings.**
+>
+> Reviewed clean candidate **64d20bffe11938861a070e4c8a6e84148deb40eb** against **824e261**, applying AGENTS.md, Slice 0's final clarifications and docs/slice-4-plan.md.
+>
+> Both prior findings are repaired in source:
+>
+> - Finalization suppresses new renewals, awaits the in-flight renewal, then rechecks cancellation. Dedicated success/failure regressions exercise the earlier heartbeat-failure race.
+> - Envelope UUID comparison normalizes case while preserving the original idempotency key. Its regression follows the job through dispatch and execution.
+>
+> Coverage included the execution/cancellation loop, handler registry, typed lease APIs, retry and terminal SQL, role grants, CLI integration, migration compatibility, and connected tests. The expanded tests address lost failure COMMIT responses, an uncommitted start invoking no handler, and timeout-only uncooperative cancellation.
+>
+> The process crash-budget test kills three started handlers, then checks that a replacement terminalizes the abandoned job, creates no fourth attempt or effect for it, and successfully processes the following job.
+>
+> The implementation retains explicit SQL, short database transactions, fixed error codes, bounded retry policy and separate worker credentials. Migration replacements and thin API wrappers serve documented requirements; extracting additional generic machinery would obscure the protocol.
+>
+> **Limitations:** static review only; no tests, benchmarks or CLI execution performed by this reviewer. Host regression results and independent Claude inspection remain separate gates. No edits made.
+
+## Slice 4 Codex Spec review at 64d20bf
+
+Read-only independent reviewer `/root/slice4_spec_review`; complete report:
+
+> **SPEC review at 64d20bf: one verification gap; no new implementation defect identified.**
+>
+> **Medium — same-shard executor contention lacks its promised test.** docs/slice-4-plan.md:30 requires: "Two workers cannot execute an authorized head concurrently." The new runtime tests cover different-shard parallelism (tests/integration/execution.test.ts:149) and sequential crash replacements (:359), but never run two execution workers against the same shard simultaneously. Existing leases.test.ts:88,134 tests SQL arbitration; worker.test.ts:90 tests the separate lease-only process. Those are useful evidence but do not exercise handler dispatch in the new executor under contention.
+>
+> Smallest closure: run two runExecutionWorker instances with separate restricted pools against one shard, hold the first handler at a barrier, establish that the contender has attempted acquisition, and assert one handler invocation/active attempt. Release the barrier and verify one accepted terminal with neither worker rerunning the job. This is a missing acceptance test, not a demonstrated double-execution bug.
+>
+> The implementation otherwise follows the slice:
+> - SQL retains immutable history, fences mutations under the shard lock, enforces three durable starts, and atomically schedules retries or terminalizes failures.
+> - Exact-token start reconciliation precedes handler invocation; completion/failure reconciliation does not repeat the handler.
+> - The heartbeat gate awaits in-flight renewal before finalization. UUID normalization affects identity comparison only.
+> - Cancellation leaves unresolved intent for expiry; the restricted CLI uses worker credentials without building an admin pool.
+> - No next-slice feature or dependency was introduced.
+>
+> Coverage: plan clauses, migration and prior lease schema, runtime/handler/client APIs, CLI/config/pool/grants, new execution tests, connected lease and worker tests, and closeout documentation.
+>
+> Static inspection only: I ran no tests, SQL, containers, or benchmarks and edited nothing. Full-suite proof and independent Claude inspection remain host closeout obligations.
+
+Host disposition: accepted the Spec test gap and assigned one controlled same-shard runtime test. No production change is warranted by this finding. Standards remains zero findings; Spec is one pending verification repair at this snapshot. A later entry records proof and review of the added test.
+
+## Slice 4 Spec repair verification at 7d91efc
+
+Independent Spec reviewer follow-up, complete response:
+
+> Spec follow-up at 7d91efc: the identified test gap is closed in source; no residual findings.
+>
+> The added test runs two execution workers with separate restricted pools on one shard. It holds the first handler at a barrier, observes the contender's actual acquisition transaction through pg_stat_activity, then verifies unchanged ownership, one durable attempt, and one active handler. After releasing the barrier, it verifies one accepted terminal and no second handler invocation.
+>
+> This directly covers docs/slice-4-plan.md:30 without product changes or scope expansion.
+>
+> Read-only review of 64d20bf..7d91efc; I executed no tests. Runtime proof remains pending the host's current 21-case run. The earlier all-skipped invocation establishes nothing.
+
+Host evidence now complete: full160/160,15files,254.86s; final runtime21/21,39.28s; no failures/skips in either actual run. Typecheck/lint/build passed, with final test addition typecheck/lint rerun. One wrong test-name filter selected zero tests and is explicitly excluded from proof. Commands and raw test JSON are committed under docs/evidence/slice-4-*.json. No throughput benchmark ran. One additive test repair, no production-code changes after the two-axis candidate64d20bf.

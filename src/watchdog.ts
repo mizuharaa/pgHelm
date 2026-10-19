@@ -138,6 +138,7 @@ export async function runWatchdog(pool: Pool, input: WatchdogConfig, signal: Abo
       const transient = /^(08|40)[0-9A-Z]{3}$/.test(code) || ['55P03', '57P01', '57P02', '57P03', '57014', '25P04',
         'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EPIPE'].includes(code)
         || error instanceof Error && ['Connection terminated unexpectedly', 'Connection terminated',
+          'Connection terminated due to connection timeout', 'timeout expired',
           'timeout exceeded when trying to connect'].includes(error.message);
       // Earlier shard transactions may already have committed, including a lost COMMIT reply.
       logger.warn({ stage: ready ? 'page' : 'startup', outcome: ready ? 'unknown_or_partial' : 'not_started',

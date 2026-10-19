@@ -20,6 +20,11 @@ beforeAll(async () => {
   admin = new Pool({ connectionString: container.getConnectionUri(), max: 3 });
   await migrate(admin);
   await provisionSource(admin, config);
+  await admin.query('REVOKE USAGE ON LANGUAGE plpgsql FROM PUBLIC');
+  await admin.query(await readFile(new URL('../../infra/monitor-role.sql', import.meta.url), 'utf8'));
+  await admin.query("CREATE ROLE metrics_reader LOGIN PASSWORD 'synthetic-only' IN ROLE pghelm_monitor");
+  const url = new URL(container.getConnectionUri()); url.username = 'metrics_reader'; url.password = 'synthetic-only';
+  monitor = new Pool({ connectionString: url.toString(), max: 1 });
 });
 afterAll(async () => { await monitor?.end(); await admin?.end(); await container?.stop(); });
 
@@ -31,11 +36,6 @@ function value(text: string, name: string): number {
 
 it('exports empty durable state and separately accounts for storage, WAL and queue health', async () => {
   const { collectDatabaseMetrics, requireMonitorPrivileges } = await import('../../src/database-metrics.js');
-  await admin.query('REVOKE USAGE ON LANGUAGE plpgsql FROM PUBLIC');
-  await admin.query(await readFile(new URL('../../infra/monitor-role.sql', import.meta.url), 'utf8'));
-  await admin.query("CREATE ROLE metrics_reader LOGIN PASSWORD 'synthetic-only' IN ROLE pghelm_monitor");
-  const url = new URL(container!.getConnectionUri()); url.username = 'metrics_reader'; url.password = 'synthetic-only';
-  monitor = new Pool({ connectionString: url.toString(), max: 1 });
   await expect(requireMonitorPrivileges(monitor)).resolves.toBeUndefined();
   const text = await collectDatabaseMetrics(monitor);
   expect(value(text, 'pghelm_pending_jobs')).toBe(0);
@@ -140,12 +140,13 @@ it('rejects administrator credentials and missing observation privileges without
 
 it('bounds a blocked scrape and returns its only connection for the next successful scrape', async () => {
   const { collectDatabaseMetrics } = await import('../../src/database-metrics.js');
+  const pendingBefore = value(await collectDatabaseMetrics(monitor), 'pghelm_pending_jobs');
   const blocker = await admin.connect();
   await blocker.query('BEGIN');
   await blocker.query('LOCK TABLE pghelm.job IN ACCESS EXCLUSIVE MODE');
   try { await expect(collectDatabaseMetrics(monitor)).rejects.toMatchObject({ code: '55P03' }); }
   finally { await blocker.query('ROLLBACK'); blocker.release(); }
-  expect(value(await collectDatabaseMetrics(monitor), 'pghelm_pending_jobs')).toBe(1);
+  expect(value(await collectDatabaseMetrics(monitor), 'pghelm_pending_jobs')).toBe(pendingBefore);
   expect(monitor.totalCount).toBe(1);
   expect(monitor.idleCount).toBe(1);
 });

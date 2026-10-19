@@ -386,3 +386,29 @@ it.each([
     expect(replacement.stderr()).toBe('');
   } finally { for (const current of crashed) await current.stop(true); await replacement?.stop(true); }
 });
+
+it('terminalizes three crashed starts without a fourth handler invocation and processes the next job', async () => {
+  const shard = nextShard++, job = await publish(shard);
+  const crashed: ReturnType<typeof child>[] = [];
+  let replacement: ReturnType<typeof child> | undefined;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = child(shard, 'before');
+      crashed.push(current);
+      await until(async () => current.events.includes('before_effect'));
+      expect(current.events).toEqual(['before_effect']);
+      await current.stop(true);
+    }
+    const next = await publish(shard);
+    replacement = child(shard, 'none');
+    await until(async () => Boolean(await terminal(next)));
+    expect(await terminal(job)).toMatchObject({ kind: 'failure', outcome_kind: 'abandoned', reason_code: 'LEASE_EXPIRED' });
+    expect(await terminal(next)).toMatchObject({ kind: 'success' });
+    expect((await admin.query('SELECT count(*)::int n FROM pghelm.attempt WHERE job_id=$1', [job])).rows[0]?.n).toBe(3);
+    expect((await admin.query('SELECT key FROM public.execution_effect WHERE key=ANY($1::text[])', [[job, next]])).rows)
+      .toEqual([{ key: next }]);
+    expect(await replacement.stop()).toBe(0);
+    expect(replacement.events).toEqual(['after_effect']);
+    expect(replacement.stderr()).toBe('');
+  } finally { for (const current of crashed) await current.stop(true); await replacement?.stop(true); }
+});

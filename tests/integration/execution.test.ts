@@ -172,6 +172,48 @@ it('runs independent shards in parallel and renews ownership throughout a slow h
   }
 });
 
+it('keeps two execution workers on one shard to one active handler and one accepted terminal', async () => {
+  const shard = nextShard++, job = await publish(shard);
+  const firstPool = createPool(workerUrl, { max: 2 });
+  const contenderPool = createPool(workerUrl, { max: 1 });
+  const pid = (await contenderPool.query('SELECT pg_backend_pid() pid')).rows[0]?.pid as number;
+  let finish!: () => void, active = 0, maximum = 0;
+  const barrier = new Promise<void>(resolve => { finish = resolve; });
+  const attempts: string[] = [];
+  const registry: HandlerRegistry = { 'demo.text': async (_payload, context) => {
+    attempts.push(context.attemptId);
+    maximum = Math.max(maximum, ++active);
+    try { await barrier; } finally { active--; }
+  } };
+  const first = run(shard, registry, 10000, firstPool);
+  let contender: ReturnType<typeof run> | undefined;
+  try {
+    await until(async () => active === 1);
+    const owner = (await admin.query('SELECT owner,epoch,active_attempt_id FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0];
+    contender = run(shard, registry, 10000, contenderPool);
+    // This pool has only run SELECT pid before launch: COMMIT proves an actual acquisition transaction ran.
+    await until(async () => (await admin.query("SELECT query='COMMIT' AS acquired FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0]?.acquired === true);
+    expect((await admin.query('SELECT owner,epoch,active_attempt_id FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0]).toEqual(owner);
+    expect(attempts).toEqual([owner.active_attempt_id]);
+    expect(active).toBe(1);
+    expect(maximum).toBe(1);
+    expect((await admin.query('SELECT owner,attempt_id FROM pghelm.attempt WHERE job_id=$1', [job])).rows)
+      .toEqual([{ owner: owner.owner, attempt_id: owner.active_attempt_id }]);
+    finish();
+    await until(async () => Boolean(await terminal(job)));
+    first.stop.abort(); contender.stop.abort();
+    await Promise.all([first.promise, contender.promise]);
+    expect(attempts).toEqual([owner.active_attempt_id]);
+    expect(maximum).toBe(1);
+    expect((await admin.query('SELECT attempt_id FROM pghelm.terminal WHERE job_id=$1', [job])).rows)
+      .toEqual([{ attempt_id: owner.active_attempt_id }]);
+  } finally {
+    finish(); first.stop.abort(); contender?.stop.abort();
+    await Promise.allSettled([first.promise, ...(contender ? [contender.promise] : [])]);
+    await firstPool.end(); await contenderPool.end();
+  }
+});
+
 it('cancels on a real heartbeat lock timeout without recording a handler failure', async () => {
   const shard = nextShard++, job = await publish(shard);
   let started = false, aborted = false;

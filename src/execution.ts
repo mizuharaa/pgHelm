@@ -31,11 +31,12 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
   }
   if (!lease) return;
   const owned = lease;
+  logger.info({ shardId: owned.shardId, owner, epoch: owned.epoch }, 'Execution lease acquired');
   const heartbeatStop = new AbortController();
   const leaseLost = new AbortController();
   const stopping = AbortSignal.any([signal, leaseLost.signal]);
   let heartbeatError: unknown;
-  let active = false;
+  let active: { jobId: string; attemptId: string } | undefined;
   let cleanExit = false;
   let finalizing = false;
   let renewal: Promise<void> = Promise.resolve();
@@ -59,7 +60,7 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
       try { start = await startAttempt(pool, owned, attemptId); }
       catch (error) {
         // Only this invocation knows this token has never reached a handler.
-        const observed = await inspectAttempt(pool, attemptId);
+        const observed = await inspectAttempt(pool, attemptId).catch(() => { throw error; });
         if (stopping.aborted || !observed || observed.owner !== owner || observed.epoch !== owned.epoch
           || observed.shard_id !== owned.shardId || observed.outcome !== null) throw error;
         start = await startAttempt(pool, owned, attemptId);
@@ -70,16 +71,20 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
         await pause(config.pollMs, stopping);
         continue;
       }
-      active = true;
+      active = { jobId: start.jobId, attemptId };
+      logger.info({ shardId: owned.shardId, owner, epoch: owned.epoch, ...active,
+        attemptNo: start.attemptNo }, 'Attempt authorized');
       if (stopping.aborted) break;
       const parsed = validateEnvelope(JSON.stringify(start.envelope));
       if (!parsed.value || parsed.value.jobId.toLowerCase() !== start.jobId) throw new Error('EXECUTION_ENVELOPE_INVALID');
       const envelope = parsed.value;
       const handler = handlers[envelope.jobType];
       let failure: 'HANDLER_ERROR' | 'HANDLER_TIMEOUT' | undefined;
+      let handlerSucceeded = false;
       if (!handler) {
         failure = 'HANDLER_ERROR';
-        logger.warn({ jobId: start.jobId, attemptId, reason: 'unknown_handler' }, 'Handler unavailable');
+        logger.warn({ shardId: owned.shardId, owner, epoch: owned.epoch, ...active,
+          reason: 'unknown_handler' }, 'Handler unavailable');
       } else {
         const timeout = new AbortController();
         const timerStop = new AbortController();
@@ -100,14 +105,19 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
             idempotencyKey: envelope.idempotencyKey });
         }).then(() => 'success' as const, () => 'failed' as const);
         try {
-          const result = await Promise.race([invocation, interrupted]);
+          let result = await Promise.race([invocation, interrupted]);
           if (result === 'interrupted') {
             // A Promise cannot forcibly stop user code. Never schedule its replacement in this process.
             const drained = await Promise.race([invocation, delay(1000).then(() => 'unsettled' as const)]);
-            if (stopping.aborted) break;
-            if (drained === 'unsettled') throw new Error('HANDLER_DID_NOT_STOP');
+            if (leaseLost.signal.aborted) break;
+            if (drained === 'unsettled') {
+              if (signal.aborted) break;
+              throw new Error('HANDLER_DID_NOT_STOP');
+            }
+            result = drained;
           }
-          if (stopping.aborted) break;
+          handlerSucceeded = result === 'success' && !timeout.signal.aborted;
+          if (leaseLost.signal.aborted || (signal.aborted && !handlerSucceeded)) break;
           failure = timeout.signal.aborted ? 'HANDLER_TIMEOUT' : result === 'failed' ? 'HANDLER_ERROR' : undefined;
         } finally {
           timerStop.abort();
@@ -118,21 +128,21 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
       // Drain the current renewal before finalization; never queue acceptance behind a failing heartbeat.
       finalizing = true;
       await renewal;
-      if (stopping.aborted) break;
+      if (leaseLost.signal.aborted || (signal.aborted && !handlerSucceeded)) break;
       let terminalFailure = false;
       try {
         if (failure) terminalFailure = (await failAttempt(pool, owned, attemptId, failure)).terminal;
         else await completeAttempt(pool, owned, attemptId);
       } catch (error) {
         // A DB error is never a handler failure. Inspect the exact durable resolution once.
-        const observed = await inspectAttempt(pool, attemptId);
+        const observed = await inspectAttempt(pool, attemptId).catch(() => { throw error; });
         const matches = observed?.owner === owner && observed?.epoch === owned.epoch
           && observed?.shard_id === owned.shardId;
         if (!matches || (failure ? observed.reason_code !== failure || observed.outcome !== 'failure'
           : observed.outcome !== 'success' || observed.terminal_kind !== 'success')) throw error;
         terminalFailure = observed.terminal_kind === 'failure';
       } finally { finalizing = false; }
-      active = false;
+      active = undefined;
       logger.info({ shardId: owned.shardId, owner, epoch: owned.epoch, jobId: start.jobId, attemptId,
         reason: failure ?? 'success', terminalFailure }, 'Attempt resolved');
     }
@@ -140,6 +150,8 @@ export async function runExecutionWorker(pool: Pool, input: ExecutionConfig, han
   } finally {
     heartbeatStop.abort();
     await heartbeat;
+    if (active) logger.warn({ shardId: owned.shardId, owner, epoch: owned.epoch, ...active,
+      reason: 'ACTIVE_ATTEMPT_LEFT_UNRESOLVED' }, 'Execution stopped with unresolved attempt');
     if (cleanExit && !active && !leaseLost.signal.aborted) await releaseLease(pool, owned);
   }
   if (leaseLost.signal.aborted) throw heartbeatError;

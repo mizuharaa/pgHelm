@@ -296,6 +296,43 @@ it('bounds shutdown for an uncooperative handler and leaves its intent for expir
   expect(await terminal(job)).toBeUndefined();
 });
 
+it.each(['success', 'rejection'] as const)('shutdown-drain: preserves a handler %s settled after cancellation', async outcome => {
+  const shard = nextShard++, job = await publish(shard);
+  let started = false, settled = false;
+  const running = run(shard, { 'demo.text': async (_payload, context) => {
+    started = true;
+    await new Promise<void>(resolve => context.signal.addEventListener('abort', () => resolve(), { once: true }));
+    await delay(25);
+    settled = true;
+    if (outcome === 'rejection') throw new Error('cooperative cancellation');
+  } });
+  try {
+    await until(async () => started);
+    running.stop.abort();
+    await running.promise;
+    expect(settled).toBe(true);
+    const state = (await admin.query('SELECT owner,active_attempt_id FROM pghelm.shard WHERE shard_id=$1', [shard])).rows[0];
+    if (outcome === 'rejection') {
+      expect(await terminal(job)).toBeUndefined();
+      expect(state.owner).not.toBeNull();
+      expect(state.active_attempt_id).not.toBeNull();
+      expect((await admin.query(`SELECT o.* FROM pghelm.attempt a JOIN pghelm.attempt_outcome o USING(attempt_id)
+        WHERE a.job_id=$1`, [job])).rows).toHaveLength(0);
+    } else {
+      expect(await terminal(job)).toMatchObject({ kind: 'success' });
+      expect(state).toEqual({ owner: null, active_attempt_id: null });
+      const next = await publish(shard);
+      const seen: string[] = [];
+      const replacement = run(shard, { 'demo.text': async (_payload, context) => { seen.push(context.jobId); } });
+      try {
+        await until(async () => Boolean(await terminal(next)));
+        expect(seen).toEqual([next]);
+        expect((await admin.query('SELECT count(*)::int n FROM pghelm.attempt WHERE job_id=$1', [job])).rows[0]?.n).toBe(1);
+      } finally { replacement.stop.abort(); await replacement.promise; }
+    }
+  } finally { running.stop.abort(); await running.promise.catch(() => undefined); }
+});
+
 it.each(['start', 'completion', 'failure'] as const)('reconciles a real lost %s COMMIT reply without duplicating authorized attempts', async mode => {
   const shard = nextShard++, job = await publish(shard);
   const url = new URL(workerUrl);
@@ -333,7 +370,11 @@ it.each(['start', 'completion', 'failure'] as const)('reconciles a real lost %s 
   }
 });
 
-it('does not invoke a handler when the backend dies after Start SQL but before COMMIT', async () => {
+it.each([
+  { stage: 'start', denyInspection: false },
+  { stage: 'start', denyInspection: true },
+  { stage: 'completion', denyInspection: true },
+])('preserves $stage backend death before COMMIT when inspection is denied=$denyInspection', async ({ stage, denyInspection }) => {
   const shard = nextShard++, job = await publish(shard);
   let injected = false, calls = 0;
   const database = new Proxy(worker, { get(target, property) {
@@ -342,12 +383,13 @@ it('does not invoke a handler when the backend dies after Start SQL but before C
       return new Proxy(client, { get(connection, key) {
         if (key === 'query') return async (sql: string, values?: unknown[]) => {
           const result = await connection.query(sql, values);
-          if (!injected && sql.includes('pghelm.start_attempt')) {
+          if (!injected && sql.includes(stage === 'start' ? 'pghelm.start_attempt' : 'pghelm.complete_attempt')) {
             injected = true;
             const pid = (await connection.query('SELECT pg_backend_pid() pid')).rows[0]?.pid as number;
             const killed = once(connection, 'error');
             await admin.query('SELECT pg_terminate_backend($1)', [pid]);
             await killed;
+            if (denyInspection) await admin.query('REVOKE SELECT ON pghelm.attempt FROM pghelm_worker');
           }
           return result;
         };
@@ -359,11 +401,13 @@ it('does not invoke a handler when the backend dies after Start SQL but before C
     return typeof value === 'function' ? value.bind(target) : value;
   } });
   const running = run(shard, { 'demo.text': async () => { calls++; } }, 2000, database);
-  await expect(running.promise).rejects.toMatchObject({ code: '57P01' });
-  expect(injected).toBe(true);
-  expect(calls).toBe(0);
-  expect(await terminal(job)).toBeUndefined();
-  expect((await admin.query('SELECT 1 FROM pghelm.attempt WHERE job_id=$1', [job])).rowCount).toBe(0);
+  try {
+    await expect(running.promise).rejects.toMatchObject({ code: '57P01' });
+    expect(injected).toBe(true);
+    expect(calls).toBe(stage === 'start' ? 0 : 1);
+    expect(await terminal(job)).toBeUndefined();
+    expect((await admin.query('SELECT 1 FROM pghelm.attempt WHERE job_id=$1', [job])).rowCount).toBe(stage === 'start' ? 0 : 1);
+  } finally { await admin.query('GRANT SELECT ON pghelm.attempt TO pghelm_worker'); }
 });
 
 it('stops on an uncooperative handler timeout without accepting a failure or launching another attempt', async () => {

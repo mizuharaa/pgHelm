@@ -1162,3 +1162,71 @@ Command: `python C:/Users/Khang/tmp/pghelm-slice2-smoke-final.py` (exit 0). It r
 Disposable pinned PostgreSQL 17.11: stored initial limit 500; repeated provisioning safe; three published source/job IDs matched durable accepted receipts; acknowledged cursor closed; a new dispatch process returned idle and retained exactly three jobs/receipts. Malformed JSON produced a fourth receipt in quarantine with exact original text and no job, and did not appear in CLI logs. A separate native PgQue queue received three events, acknowledged once in the same transaction and returned empty on restart, leaving engine counts at three jobs/four receipts. Container stopped after the run; existing Compose data was not used.
 
 Evidence: `docs/evidence/slice-2-smoke-final.json` and `docs/evidence/slice-2-smoke-final-commands.json`. The earlier smoke artifact remains historical. This new run postdates Claude's frozen approval and is host-executed evidence, not an additional Claude inspection. It does not rerun the 91-test suite, establish throughput or a speedup, implement worker execution, or begin Slice 3.
+
+
+## Slice 3 plan review 1
+
+Codex host/builder; Claude reviewer, observed claude-opus-5-5. Baseline07a1a31. Plan docs/slice-3-plan.md. Limits5 plan reviews,2 repairs,2 inspections. Result C:\Users\Khang\tmp\pghelm-slice3-plan-review\claudex-u6gchcc9\result.json; exit0, REVISE, elapsed307.34s. Full response:
+
+{
+  "verdict": "REVISE",
+  "summary": "The SQL fencing design matches ADR-002. Transitions lock the immutable shard ID with FOR NO KEY UPDATE and sample fresh clock_timestamp afterwards. The epoch increment and abandonment commit in one transaction, completion is linearized at the final locked check, and there is a unique terminal per job. Checked against the current dispatcher, FK and transaction code, I found no path to double valid ownership or a stale accepted completion. I found two medium problems that would leave required evidence unprovable or misleading. First, the runnable lease-worker always connects with the single admin DATABASE_URL, and the restricted worker role is only documented and recreated by the tests. Second, the required 'upgrade from existing Slice 2 inbox' test cannot be built with the existing migrate() runner. I also found three low-severity gaps: schema-level consistency between attempt, outcome and terminal is left entirely to function code; the Slice 0 per-epoch event uniqueness was dropped without explanation; and the worker's behaviour when a shard is unavailable is unspecified, which affects test 9.",
+  "findings": [
+    {
+      "id": "S3P-01",
+      "severity": "medium",
+      "path": "docs/slice-3-plan.md (src/cli.ts, src/config.ts, migrations/0003-leases.sql)",
+      "evidence": "The plan says restricted roles prevent raw writes. It forbids creating cluster-global roles and only 'documents explicit grants to a NOLOGIN worker role'. But `lease-worker <shardId>` uses the existing readConfig()/createPool(config.databaseUrl) path (src/cli.ts:15-16). That path has one DATABASE_URL, which is also used for `migrate` and is in practice the migration owner or superuser. So the only runnable coordination process holds full INSERT/UPDATE/DELETE rights on shard/attempt/terminal and can bypass the definer-function fencing boundary. Because the migration creates no role, its GRANTs cannot live in the migration. Test 8 would therefore re-type the documented grants by hand, the way dispatcher-bounds.test.ts:274-279 does, so the shipped grant text and the tested grant text can drift. The plan also leaves open which 'read-only reconciliation tables' are granted. If that includes pghelm.job, the worker can read envelope payloads, which this slice otherwise keeps out of the worker.",
+      "fix": "Ship the worker grants as one reviewed artifact, for example an idempotent admin-only `pghelm.grant_worker(regrole)` procedure or a versioned SQL file, and have test 8 run that artifact verbatim. List the exact tables/columns the worker may SELECT and exclude job.envelope. Either add an optional worker connection URL (validated like DATABASE_URL) that the lease-worker command uses, or state plainly in README/limitations that the CLI worker runs with admin credentials and that restricted-role evidence comes from tests only."
+    },
+    {
+      "id": "S3P-02",
+      "severity": "medium",
+      "path": "docs/slice-3-plan.md (Verification item 1; src/migrate.ts)",
+      "evidence": "Test 1 requires an upgrade from an existing Slice 2 inbox, which means applying 0001/0002, adding jobs, and only then applying 0003. src/migrate.ts cannot stop at 0002. When a custom migrationDirectory is passed, it skips the vendored 0000-pgque-v0.2.2.sql (lines 15-22), so 0001's pgque.version() check fails on a fresh database. A copied vendor file cannot be added to the directory either, because its name contains '.' and fails the `^\\d{4}-[a-z0-9-]+\\.sql$` check (line 25). A later default migrate() also rejects any ledger whose recorded names do not match (lines 41-48). The only remaining route is to hand-apply SQL and fabricate ledger rows and hashes, which the plan does not describe and which src/migrate.ts changes (not in 'Expected files') would otherwise be needed for. Test 1 also says 'Dispatch populates shards when engine created after migration', but dispatchOnce never creates the engine; only provisionSource does (src/dispatcher.ts:38).",
+      "fix": "Name the upgrade mechanism in the plan. Options: a minimal `through`/stop-after option on migrate() (and add src/migrate.ts to the expected files), or a fixture that builds the Slice 2 state from baseline 07a1a31's migrations through the real runner. Assert jobs, receipts, cursor and ledger before and after 0003. Reword the bootstrap check so it calls provisionSource (dispatch-init) on an engine-less migrated database and then dispatches a job into the created shard."
+    },
+    {
+      "id": "S3P-03",
+      "severity": "low",
+      "path": "docs/slice-3-plan.md (Schema items 1-4)",
+      "evidence": "The schema relies only on function code for several cross-row identities: terminal.job_id equal to the referenced attempt's job_id; terminal referencing an outcome whose kind is 'success' rather than 'abandoned'; shard.active_attempt_id belonging to shard.current_job_id and to the same shard; and an active attempt implying a non-null owner. As planned, the FKs are single-column (terminal.attempt_id -> attempt_outcome, shard.active_attempt_id -> attempt), so a function bug or an admin edit could commit a terminal for the wrong job, or a terminal on an abandoned outcome, without any constraint failing. Slice 0 wants database-enforced fencing rather than source inspection, and these checks cost almost nothing.",
+      "fix": "Add composite unique keys and FKs: attempt UNIQUE(attempt_id, job_id, shard_id); attempt_outcome UNIQUE(attempt_id, kind); terminal FK (attempt_id, job_id) -> attempt and (attempt_id, kind) -> attempt_outcome(attempt_id, kind); shard FK (active_attempt_id, current_job_id, shard_id) -> attempt. Add CHECK (active_attempt_id IS NULL OR owner IS NOT NULL). These keys are on immutable tables and do not include mutable shard columns, so the FOR NO KEY UPDATE / KEY SHARE compatibility holds, but test 6 should still re-check it."
+    },
+    {
+      "id": "S3P-04",
+      "severity": "low",
+      "path": "docs/slice-3-plan.md (Schema item 5)",
+      "evidence": "docs/slice-0.md:163 specifies coordination_event UNIQUE (shard_id, epoch, kind) for epoch transition events. The plan keeps only the (shard_id, event_id) index and gives no reason. That constraint is a cheap database-level assertion of invariant 3 (at most one acquisition/takeover per epoch), and it would make tests 2/3/7 fail loudly on a duplicated transition. The plan also does not say whether a 'released' event records the old epoch or the incremented one.",
+      "fix": "Restore UNIQUE(shard_id, epoch, kind), or record a justified deviation. Specify which epoch each event kind records (for example, acquired/taken_over record the new epoch and released records the epoch being released) and assert it in tests."
+    },
+    {
+      "id": "S3P-05",
+      "severity": "low",
+      "path": "docs/slice-3-plan.md (src/worker.ts lifecycle; Verification item 9)",
+      "evidence": "The worker is described only as 'acquire if free, renew every configured period'. It does not say what happens when acquisition returns busy, missing or held-by-another: exit non-zero, or keep polling at a bounded interval. Test 9 expects a second process to be refused and then to take over after the first is terminated, which only works if the second process keeps polling. Separately, acquire's 'no lease' result merges SKIP LOCKED busy with held-by-another, while test 2 asserts a 'busy' result, and the same-owner reconciliation return is not marked as distinct from a fresh grant with full TTL.",
+      "fix": "Specify the worker's unavailable-shard behaviour: bounded poll interval with abort-aware sleep, or immediate exit with a stated code. Make acquire_lease return a discriminated status (acquired | taken_over | already_owned | busy | held | missing) so tests and logs can tell them apart and callers do not assume a fresh deadline on reconciliation."
+    }
+  ],
+  "coverage": [
+    "docs/slice-3-plan.md (full plan as supplied)",
+    "docs/slice-0.md (ADR-001/002/003/004, table model, state machine, invariants, review clarifications)",
+    "migrations/0001-version.sql, migrations/0002-inbox.sql (engine/job/sequence/FK shape)",
+    "src/migrate.ts (runner, vendor handling, ledger/order checks relevant to upgrade testing)",
+    "src/db.ts (pool timeouts, transaction wrapper, COMMIT verification)",
+    "src/dispatcher.ts (provisionSource engine bootstrap, dispatch gate, transaction_timeout guard, shard routing, job insert path)",
+    "src/config.ts and src/cli.ts (single DATABASE_URL, command dispatch, signal handling, safe error mapping)",
+    "tests/helpers/commit-proxy.ts (suitability for acquisition/start/completion COMMIT-loss tests)",
+    "tests/integration/migrations.test.ts (custom-directory runner usage, role tests)",
+    "tests/integration/dispatcher-bounds.test.ts restricted-role pattern; grep of tests for engine/job writers and Windows signal emulation",
+    "AGENTS.md, .gitattributes, docs/review-log.md (grep for prior Slice 3 findings)"
+  ],
+  "limitations": [
+    "This is a static plan review. No SQL, migrations or tests were run, so PostgreSQL lock-mode, MultiXact and RI-trigger behaviour is source and documentation reasoning only, not runtime evidence.",
+    "The implementation does not exist yet. Findings cover the plan's contract and how it fits existing code, not the final SQL/TypeScript.",
+    "I did not read docs/review-log.md in full beyond the Slice 3 grep hits; README.md, src/ticker.ts, src/smoke.ts and the other dispatcher test files were not reviewed line by line.",
+    "I did not verify the plan's SHA256 against the file on disk."
+  ]
+}
+
+Host accepted all five findings; dispositions in C:/Users/Khang/tmp/pghelm-slice3-plan-feedback.md. No implementation started.

@@ -40,6 +40,15 @@ Invoke-RestMethod http://127.0.0.1:16686/api/v3/services
 
 An intentionally stopped role has `up=0`; that is expected. A reachable monitor also needs `pghelm_monitor_collection_success=1`. Failed collection hides prior database metrics; check its last-success timestamp and snapshot age rather than interpreting missing series as zero jobs. A missing datasource panel can also mean no samples yet: rates require two scrapes, and an empty latency histogram has no percentile.
 
+For a synthetic full-pipeline smoke, leave the stack running and stop application processes using ports 9464, 9465 and 9468. Then run:
+
+```powershell
+pnpm build
+node infra/observability/smoke.mjs
+```
+
+The smoke creates its own disposable pinned PostgreSQL container, provisions restricted worker/monitor credentials, publishes six real PgQue jobs, dispatches and executes them with deliberately delayed handlers, and compares Prometheus samples with six durable successes. It checks the actual job's producer/dispatcher/handler/completion trace and its correlated log, plus Grafana provisioning. The final JSON is wiring evidence, not a throughput measurement. Its `finally` block drains application tasks and removes only its disposable database; the caller's observability stack remains running until the explicit Compose shutdown below.
+
 For a slow job, first compare oldest pending age with ticker/consumer lag. Then compare enqueue-to-dispatch, dispatch-to-first-start and handler durations; check worker concurrency, pool waiters and database lock waits. Search the job's trace ID from structured logs in Jaeger to inspect its handler and completion spans. A handler finishing does not prove a committed terminal completion.
 
 The dashboard separates process observations from durable retained records. Process counters restart with their process and can miss a committed operation whose response was lost. Durable latency panels summarize all retained history, not a recent time window; enqueue starts at database event insertion, not producer COMMIT. The completion-rate panel estimates change in retained success rows and must be revised if retention starts deleting those rows. WAL is cluster-wide and resettable; dead tuples are estimates. None of these panels establishes throughput capacity or a speedup over another queue.

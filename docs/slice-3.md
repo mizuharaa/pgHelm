@@ -61,7 +61,7 @@ The worker role explicitly grants PL/pgSQL language usage for the shared transac
 
 ## F. Tests actually executed
 
-Implementation candidate: `9edef53b078b6fba43cf7285e038ccd602d05c4a`, tested in the isolated build worktree with the committed lockfile. [Raw command output](evidence/slice-3-commands.json) and [all test results](evidence/slice-3-tests.json) are retained. No result below is a throughput benchmark.
+Implementation candidate: `2caf2f0` (repair round 1), tested in the isolated build worktree with the committed lockfile. [Raw command output](evidence/slice-3-commands.json) and [all test results](evidence/slice-3-tests.json) are retained. No result below is a throughput benchmark.
 
 | Command | Observed result | Property |
 |---|---|---|
@@ -69,14 +69,17 @@ Implementation candidate: `9edef53b078b6fba43cf7285e038ccd602d05c4a`, tested in 
 | `pnpm typecheck` | Exit 0, no diagnostics | TypeScript validation. |
 | `pnpm lint` | Exit 0, no diagnostics | Repository lint rules. |
 | `pnpm build` | Exit 0 | Production TypeScript compiles. |
-| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-3.json` | Exit 0; **120/120 tests, 12/12 files; zero failed or skipped**; Vitest duration 199.92s | Existing Slice 1/2 regressions plus real-PG lease, role, upgrade and CLI checks. |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-3.json` | Exit 0; **126/126 tests, 12/12 files; zero failed or skipped**; Vitest duration 225.51s | Existing Slice 1/2 regressions plus real-PG lease, role, upgrade and CLI checks. |
+| `pnpm exec vitest run tests/integration/leases.test.ts tests/integration/worker.test.ts --reporter=verbose` | Exit 0; **32/32 passed**, two files; Vitest duration 32.40s | Exact focused worker/SQL contract, including review regressions. |
 | `git diff --check 07a1a31 HEAD` | Exit 0, no output | Candidate diff whitespace check. |
 
-The full run includes 21 SQL lease cases, five worker/process/API cases, 12 migration cases and the prior dispatch/visibility/failure checks. Typecheck/lint/build preceded the final added takeover-race test; that test separately passed the test agent's typecheck/lint and then executed in the host's full run. No product changed between those checks.
+The final run includes 25 SQL lease cases, seven worker/process/API cases, 12 migration cases and the prior dispatch/visibility/failure checks. All final host typecheck/lint/build/focused/full checks cover this same repair candidate. The initial 120-test pass at `9edef53` is historical; Claude inspection subsequently found two privilege gaps, reproduced before repair and fixed before this fresh proof.
 
-Focused development runs observed expected RED failures for the missing lease function, missing worker configuration reader and absent migration-target validation. A first upgrade fixture failed with SQLSTATE `42P08` because one parameter was inferred as both UUID and text; explicit casts fixed the fixture, and its rerun and full suite passed. Worker-test TypeScript annotations were corrected after a typecheck failure. The first config RED recorder also hit a Windows text-decoding error; later records explicitly use UTF-8. These failures are not presented as successful checks. Focused final runs passed 21 lease tests and five worker tests; full evidence above is the authoritative regression result.
+Focused development runs observed expected RED failures for the missing lease function, missing worker configuration reader and absent migration-target validation. A first upgrade fixture failed with SQLSTATE `42P08` because one parameter was inferred as both UUID and text; explicit casts fixed the fixture, and its rerun and full suite passed. Worker-test TypeScript annotations were corrected after a typecheck failure. The first config RED recorder also hit a Windows text-decoding error; later records explicitly use UTF-8. These failures are not presented as successful checks. The two review regressions initially failed exactly as expected: column-level UPDATE passed the old startup check, and revoked PUBLIC language usage produced SQLSTATE 42501. Both passed after repair; their RED output is retained alongside final GREEN commands. Full evidence above is the authoritative regression result.
 
 ## G. Failure audit and limits
+
+Claude identified a missing column-level write privilege check and an implicit dependency on PUBLIC language usage. Both were reproduced and fixed with small changes to the shared preflight and role artifact. Additional tests close isolation/epoch/FK-lock coverage gaps. No SQL transition algorithm changed. Both Codex follow-up reviews found no remaining implementation findings; fresh Claude reinspection is pending.
 
 | Failure | Required behavior |
 |---|---|
@@ -133,7 +136,7 @@ Expect acquired then renewal logs. Run the same command in another similarly con
 
 ## J. Current status
 
-- Complete and tested: Slice 3 implementation and full 120-test regression on disposable PostgreSQL; typecheck, lint and build pass.
+- Complete and tested: Slice 3 implementation and full 126-test regression on disposable PostgreSQL; typecheck, lint and build pass.
 - Independent Codex Standards review: zero findings. Spec review: no implementation defects; final evidence/inspection closeout required. Both were static reviews, not test execution.
 - Pending: fresh Claude final inspection and report closeout. Do not treat the slice as approved until that gate is recorded.
 - Deferred: handlers, retries, watchdog, telemetry dashboards, retention and comparative benchmarks.

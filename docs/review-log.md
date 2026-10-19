@@ -1417,3 +1417,38 @@ Complete response:
 - S3F-04 accepted. Extend existing SQL cases for unsupported isolation through every public function, real held start/completion UPDATEs with concurrent dispatch, and correct-owner/wrong-epoch rejection without durable mutations. No SQL transition changes were needed.
 
 The first attempted RED invocation used an unescaped regex pipe through pnpm.cmd and did not execute tests; it was replaced by separate `-t column-level` and `-t language` commands. Both then failed for the expected defects before repair. Raw RED records: C:/Users/Khang/tmp/pghelm-slice3-privilege-red.json and C:/Users/Khang/tmp/pghelm-slice3-language-red.json. The test-author lane owns only leases.test.ts; the host owns privilege fixes and worker.test.ts. No architectural scope change; approved plan bytes remain unchanged. No handler/retry/watchdog additions.
+
+## Slice 3 Codex follow-up reviews — repair candidate 2caf2f0
+
+Separate read-only worktrees; neither reviewer authored the repair. Lease test author commit `293aa268ccb4bb90c4b7eb58e13a16b1fdbfce9f` was copied into the host repair. Complete responses follow.
+
+### Standards
+
+**Standards follow-up: no remaining breaches or warranted smell findings in `2caf2f0`.**
+
+Reviewed the clean worktree delta `9edef53..2caf2f0`, connected privilege/timer paths, expanded tests, and Claude’s findings and dispositions.
+
+- The shared preflight now checks column-level `INSERT`, `UPDATE` and `REFERENCES` privileges alongside table-level grants. The regression distinguishes table versus column permissions and checks actual CLI rejection before acquisition.
+- The worker-role artifact explicitly grants PL/pgSQL usage. The regression revokes PUBLIC usage and exercises the TypeScript timer/lease path.
+- Expanded tests cover unsupported isolation across all five transitions, dispatch compatibility during start/completion updates, and wrong-epoch rejection without durable mutations.
+
+These repairs address the gaps identified by Claude without changing the ownership protocol or adding abstractions. This supplements my prior review; its failure to identify the original column-grant gap should not be treated as evidence that the old preflight was sufficient.
+
+Static review only; no edits or tests executed. Host verification and fresh Claude inspection remain pending.
+
+### Spec
+
+Spec follow-up at `2caf2f0`, compared with `9edef53`: **no new implementation mismatch or scope creep found**. Approved plan file is unchanged.
+
+- The shared preflight now checks column-level INSERT/UPDATE/REFERENCES, closing the gap in the requirement to reject “effective INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER privilege on any table.”
+- The regression establishes table UPDATE=false but column UPDATE=true, then checks both preflight rejection and actual CLI exit without acquisition.
+- Explicit PL/pgSQL USAGE supports the existing timer guard when PUBLIC usage is revoked; its test exercises restricted acquire/release through that guard.
+- Added cases cover all five functions under both prohibited isolation levels, concurrent dispatch after actual start/completion updates, and correct-owner/wrong-epoch rejection without durable changes.
+
+**Closeout still pending:** `docs/slice-3.md` F/J describe the earlier candidate’s 120-test results. Replace/update these with the repair candidate’s observed proof results and fresh Claude disposition before final completion; the review log correctly identifies old results as historical.
+
+Read-only static review; no tests, SQL or CLI executed, and no content edited.
+
+### Host disposition
+
+No product findings remain from either Codex review. Refresh evidence from the repair proof run before fresh Claude inspection. Reviews are static evidence and do not replace actual checks.

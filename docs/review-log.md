@@ -1625,3 +1625,38 @@ Host dispositions (repair round 1):
 - S4-04 decline forced process.exit. The plan guarantees no overlapping replacement within the same worker, not global cancellation of old external effects. The CLI exposes only the bundled synchronous demo handler, which cannot retain sockets/timers. Library consumers with uncooperative asynchronous handlers may retain resources after the loop settles; a replacement can overlap effects after expiry. Document this explicitly; process isolation/hard cancellation is a separate future design, and forcing process.exit cannot guarantee exclusion after an earlier lease loss.
 
 Fresh Claude inspection is required after the runtime repair and proof reruns. One of two inspection rounds used; no approval claimed.
+
+## Slice 4 repaired candidate 3d5eb1e: Codex follow-up
+
+### Standards — complete response
+
+Standards follow-up: no new hard violations or warranted smell findings.
+
+Reviewed clean candidate 3d5eb1e44fa05bd6639ec0f52a921184eff40205, delta a3f42be...HEAD, alongside the connected execution flow and regression tests.
+
+The shutdown repair now distinguishes successful handler completion from cancellation rejection. A handler that fulfills during the bounded drain may finalize success; timeout, lease loss, rejection and an unsettled handler leave the appropriate unresolved intent. The worker still stops starting additional work.
+
+The prior heartbeat protection remains intact: finalization suppresses new renewals, awaits the in-flight renewal and checks lease loss before issuing acceptance SQL. PostgreSQL fencing remains authoritative.
+
+Both reconciliation paths preserve the original database error if inspection also fails. New tests cover backend death followed by denied inspection during start and completion. Added logs carry shard, owner, epoch, job and attempt identifiers with fixed messages/reasons; they do not expose raw handler errors or payloads.
+
+The success-drain regression also checks that a replacement processes only the following job, while the rejection case retains the unresolved intent.
+
+Static review only; no edits or tests executed. This supplements the prior review; host verification and fresh independent Claude inspection remain separate gates.
+
+### Spec — complete response
+
+Spec follow-up at 3d5eb1e: no residual implementation mismatch identified.
+
+S4-01 is addressed: a handler that settles successfully during shutdown can reach fenced completion and lease release. Timeout, lease loss, cancellation rejection, and an unsettled drain still prevent success acceptance. The new success/rejection tests distinguish these paths and verify that a replacement does not rerun the completed job. My earlier review missed this shutdown defect.
+
+The remaining dispositions fit the existing plan:
+
+- Correlated acquisition, authorization, unknown-handler, and unresolved-intent logs satisfy the lifecycle logging requirement. HANDLER_ERROR plus the fixed unknown_handler diagnostic is sufficient; a separate SQL enum is not mandated.
+- Failed reconciliation now preserves the original transition error, with targeted start/completion regressions.
+- Lost terminalization replies explicitly fail closed, preserving durable progress while delaying replacement until lease expiry.
+- Cancellation guarantees remain local to the stopped worker. The documentation now clearly states that uncooperative library handlers can retain resources and overlap external effects after takeover; it does not claim physical execution exclusion.
+
+Static review only of a3f42be..3d5eb1e and connected control flow. No edits or test execution. Host repair-suite results and fresh Claude inspection remain necessary before closeout.
+
+Host: Standards zero findings, Spec zero residual findings. Neither is independent runtime proof. Workflow setup note: docs/agents/issue-tracker.md is absent; /setup-matt-pocock-skills can generate that optional workflow file. Reviews use the explicit local slice plan and originating master prompt as the spec.

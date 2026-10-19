@@ -1,6 +1,6 @@
 # Slice 4 — Job execution and bounded retries
 
-Repair candidate after Claude round 1; shutdown-drain repair verification and fresh independent inspection are pending. No performance claim follows from correctness-test duration.
+Repaired candidate after Claude round 1; final host verification passed, fresh independent inspection pending. No performance claim follows from correctness-test duration.
 
 ## A. What we built
 
@@ -69,8 +69,9 @@ Host observed so far (exit 0 unless stated):
 | `pnpm exec vitest run tests/integration/execution-cli.test.ts --reporter=verbose` | RED: unknown worker command before CLI wiring; GREEN: 1/1 passed, 13.54s. | Five published jobs reach five unique accepted successes through the actual CLI using restricted worker credentials, then clean shutdown and idle dispatch. |
 | `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4.json` | 160/160 passed, 15 files, zero failures/skips; 254.86s. | Integrated regressions at product snapshot `64d20bf`, before one additive contention test. |
 | `pnpm exec vitest run tests/integration/execution.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-runtime-final.json` | 21/21 passed, zero failures/skips; 39.28s. | Complete runtime rerun after the contention test at `7d91efc`, including both repaired defects, lost replies and process crashes. |
+| `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4-repair.json` | **165/165 passed**, 15 files, zero failures/skips; **255.84s**, exit 0. | Entire suite after Claude shutdown-drain and original-error-preservation repairs; executable product matches `3d5eb1e`. |
 
-The five-job smoke tests wiring and correctness only. It is not a throughput or capacity result. Raw commands and test assertions are in [slice-4-commands.json](evidence/slice-4-commands.json) and [slice-4-tests.json](evidence/slice-4-tests.json). Typecheck and lint passed again after the final test addition. One mistargeted `-t "same shard"` invocation selected zero tests; it is recorded but does not count as proof. Builder-specific focused runs are supplemental, not substitutes for host verification. No second full run was needed for a test-only addition; all affected runtime tests were rerun.
+The five-job smoke tests wiring and correctness only. It is not a throughput or capacity result. Raw commands and test assertions are in [slice-4-commands.json](evidence/slice-4-commands.json) and [slice-4-tests.json](evidence/slice-4-tests.json). Typecheck, lint and build passed again after the runtime repair, followed by the observed full regression result above. One mistargeted `-t "same shard"` invocation selected zero tests; it is recorded but does not count as proof. Builder-specific focused runs are supplemental, not substitutes for host verification. The test-only addition initially required only its affected runtime file; the subsequent production repair justified the second full run.
 
 ## G. Failure audit
 
@@ -78,7 +79,7 @@ Examined: handler exception/timeout, unknown handler, expired/wrong ownership, c
 
 Reproduced and repaired during development: retry due-state CHECK violation; a failed terminal incorrectly reported as already completed; uppercase valid UUID rejected by textual comparison; and finalization racing a failed lease renewal. The UUID repair normalizes only the identity comparison, preserving payload/idempotency data. The renewal repair drains the in-flight renewal and suppresses new renewals during finalization. Codex Standards found zero violations; Codex Spec identified a missing same-shard two-executor test, now added and passed with separate restricted pools and an observed PostgreSQL acquisition transaction. Independent final Claude review is pending.
 
-Claude round 1 found one medium issue: shutdown discarded successfully settled handler results, spending retry budget and delaying replacement unnecessarily. The runtime lane reproduced it, repaired success-only finalization during the drain, and passed 25 real-PostgreSQL runtime tests. Two additional regressions reproduced and fixed reconciliation errors masking the original transition error. Correlated lifecycle logs were added. Three low findings are dispositioned in the review log: retain the existing bounded failure code plus explicit unknown-handler diagnostic; document fail-closed terminalization response loss; and clarify cancellation limits without forcing process exit. Host full repair-suite proof and fresh inspection are pending.
+Claude round 1 found one medium issue: shutdown discarded successfully settled handler results, spending retry budget and delaying replacement unnecessarily. The runtime lane reproduced it, repaired success-only finalization during the drain, and passed 25 real-PostgreSQL runtime tests. Two additional regressions reproduced and fixed reconciliation errors masking the original transition error. Correlated lifecycle logs were added. Three low findings are dispositioned in the review log: retain the existing bounded failure code plus explicit unknown-handler diagnostic; document fail-closed terminalization response loss; and clarify cancellation limits without forcing process exit. Host full repair-suite proof passed 165/165; Codex Standards and Spec follow-ups found no residual issue. Fresh Claude inspection is pending.
 
 Limits: arbitrary synchronous CPU code cannot be interrupted by AbortSignal; asynchronous handlers must release their own resources. Timers/sockets can keep a library consumer's process alive after the loop settles, permitting external-effect overlap with a replacement after expiry. The guarantee is no replacement invocation inside that stopped worker; it is not global physical execution exclusion. The bundled CLI has only the deterministic handler. Lease fencing protects accepted database writes, not arbitrary external effects. Test fixture idempotency is not proof that a remote service supports the same contract. No watchdog, load benchmark, retention deletion, long-held-xmin test or production availability test is included. Invariants 1–6 and 8–9 have bounded local test evidence across slices; retention safety has no destructive implementation yet, and invariant 10 prohibits performance conclusions until a reproducible benchmark exists.
 
@@ -107,8 +108,8 @@ Each integration suite creates its own disposable pinned PostgreSQL container. T
 ## J. Current project status
 
 - Complete implementation: Slice 4 SQL, CLI and runtime shutdown-drain repair.
-- Tested: full 160-test regression, final 21-test runtime suite, focused SQL, CLI and compile/lint gates described above.
-- Partially reviewed: Codex axes completed with the Spec test repair; Claude round 1 REVISE, runtime repair implemented, host full repair proof and fresh inspection pending.
+- Tested: final full 165-test regression after repair, focused SQL/runtime, actual CLI and compile/lint/build gates described above.
+- Partially reviewed: Codex axes completed including repair follow-ups; Claude round 1 REVISE, runtime repair implemented and fully tested, fresh inspection pending.
 - Blocked: no current infrastructure blocker; no comparative speedup claim is established.
 - Deferred: Slice 5 supervisor/reconciliation, Slice 6 telemetry/backpressure, Slice 7 comparative benchmarks and long-running stress tests.
 

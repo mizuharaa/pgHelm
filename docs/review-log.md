@@ -1980,3 +1980,56 @@ Snapshot 62cfbf6, baseline32b2c05. Verdict APPROVED; observed models ['claude-op
 ```
 
 Host dispositions: S5C1-01 accepted: add a deterministic watchdog-first real-process variant, record the expired event and N+2 replacement epoch, and rerun the affected file. S5C1-02 documented: 25P03, 57P05 and class-53 errors stop the process under the approved narrow retry policy; external supervision is required for these errors. No retry-policy expansion in this slice. S5C1-03 accepted: aggregate original SQL-lane command and test JSON into repository evidence. S5C1-04 accepted: document XID and possible MultiXact consumption without claiming a measured rate. The test/evidence extension requires fresh inspection; the first approval does not cover it.
+
+
+## Slice 5 final fresh Claude inspection 2
+
+Snapshot898d1b4, baseline32b2c05. APPROVED, observed models ['claude-opus-5-5'], 123.6 seconds, CLI 2.1.302 (Claude Code). Artifact: C:/Users/Khang/tmp/pghelm-slice5-inspect-2/claudex-rtcakruq/result.json. Read/Glob/Grep only; host executed proof.
+
+```json
+{
+  "verdict": "APPROVED",
+  "summary": "No high or medium defects at this snapshot. The new killed-worker case with watchdogFirst=true (tests/integration/watchdog.test.ts:272-324) closes S5C1-01, and it is deterministic. No standby worker exists until a durable 'expired' coordination_event is present, so only the watchdog can win. The test then requires winner='acquired' at epoch '3' (N+2), a non-null watchdog_at, watchdog_ms <= reassignment_ms, exactly one abandoned and one successful attempt, one row in the effect sink, and rejection of the epoch-1 completion. The recorded samples show three takeovers by an already-running standby and one revocation by the watchdog, and the report explains that the fourth sample includes deliberate process startup. S5C1-02 is now documented in section G (25P03, 57P05 and class-53 errors stop the process and need external supervision). S5C1-03 is resolved: the SQL-lane RED/GREEN stdout, stderr and reports are in docs/evidence/slice-5-sql-lane.json and linked from the report. S5C1-04 is resolved: XID and MultiXact consumption is documented in section D with no rate claimed. I re-traced expire_shard against acquire_lease, start_attempt's exhaustion branch and complete_attempt's fencing in 0004. Recovery preserves the head, attempt count and next_attempt_at. Terminalization still requires the last attempt's outcome to be 'abandoned', and the watchdog writes exactly that kind with reason LEASE_EXPIRED, which 0004 allows. I found three low issues: (1) a persistent transient failure in the post-page observation query can stop the cursor advancing; (2) README.md still describes the current candidate as passing 221 tests even though it now contains 222 and the full suite was not rerun; (3) a commands.json note still says three recovery samples. I did not run any tests, and I could not confirm by diff that the product code is byte-identical to 62cfbf6.",
+  "findings": [
+    {
+      "id": "S5C2-01",
+      "severity": "low",
+      "path": "src/watchdog.ts",
+      "evidence": "watchdogPass runs the expiry loop first, then the observation query (lines 62-82) inside the same call. runWatchdog only moves the cursor after watchdogPass returns (`cursor = page.nextCursor`). If the observation query keeps failing with a transient code, every pass rescans the same page. Examples: 57014 from the 5s statement_timeout on a bloated job index, or 55P03 while an ACCESS EXCLUSIVE lock is held on pghelm.job (expire_shard never reads job, so it keeps succeeding). With shardCount > pageSize (default 32), shards in later pages are never offered to expire_shard while the condition lasts, even though the expiry work itself succeeds. This is starvation from a non-essential reporting step, against criterion 3's 'bounded pages advance and wrap'. It matches the plan's literal 'rescan from the prior cursor' rule and fixes itself when the condition clears, so it is not a safety defect.",
+      "fix": "Separate cursor progress from observation. Return or record nextCursor once the expiry loop finishes, and treat an observation-query failure as a reporting failure (log it, leave the indicators null) instead of failing the page. Alternatively, in runWatchdog, advance the cursor to the last committed shard on a transient failure that happens after the loop. If the behaviour stays, record this starvation mode in the report's limits."
+    },
+    {
+      "id": "S5C2-02",
+      "severity": "low",
+      "path": "README.md",
+      "evidence": "README.md:5 says 'The integrated candidate passed all 221 tests across 19 files'. The inspected candidate now contains a 222nd test: the fourth it.each row in tests/integration/watchdog.test.ts:275. The 221/221 run (docs/evidence/slice-5-full.json) predates that addition, and only the affected file was rerun (15/15, slice-5-watchdog-first.json). docs/slice-5.md discloses this correctly ('this is not a claimed full222-case run'), but the README states it as a property of the current candidate.",
+      "fix": "In the closeout status line, say that the full 221/221 run is at the prior product/test snapshot, and that the later test-only watchdog-first case passed in a 15/15 rerun of the affected file. Otherwise, run the full suite on the final snapshot and cite that run."
+    },
+    {
+      "id": "S5C2-03",
+      "severity": "low",
+      "path": "docs/evidence/slice-5-commands.json",
+      "evidence": "The notes array still says 'Recovery timing records are three local fault-injection samples'. docs/evidence/slice-5-recovery-samples.json and docs/slice-5.md section F now hold four samples, including the watchdog-first sample. The last note in the same file mentions the added case, so the evidence index contradicts itself. Separately, the recorded timestamps show the corrected runtime run (start 15:06:33) began while the failed run (start 15:03:00, duration 232.95s) was still in its 180s afterAll hook. Both ran in the same worktree and wrote dist/ and test-results/. This is probably harmless (each uses its own container), but it is not disclosed.",
+      "fix": "Change the stale note to 'four samples (three standby-takeover, one watchdog-first)'. Optionally add a note that the failed and corrected runtime runs overlapped in the same worktree."
+    }
+  ],
+  "coverage": [
+    "docs/slice-5-plan.md in full, including the implementation contracts, ACL exception, transient-error list and acceptance criteria 1-9",
+    "Delta since 62cfbf6: tests/integration/watchdog.test.ts watchdog-first it.each case (lines 271-325), including the frozen-expiry lock, delayed standby start, epoch-3 assertion and timing query joins",
+    "docs/evidence/slice-5-recovery-samples.json (four samples checked against the report table), slice-5-watchdog-first.json (15/15), slice-5-sql-lane.json (RED/GREEN/24 faults), slice-5-commands.json notes and timestamps, slice-5-full.json totals",
+    "docs/slice-5.md sections A-K, focusing on the D XID/MultiXact text, the F test table and samples, the G retry-policy limits and the J status; docs/review-log.md S5C1 dispositions; README.md status and operation text",
+    "migrations/0005-watchdog.sql compared with migrations/0004-execution.sql acquire_lease, start_attempt (exhaustion branch lines 99-112, waiting branch), complete_attempt fencing and the attempt_outcome CHECK for abandoned/LEASE_EXPIRED",
+    "src/watchdog.ts (bounded helper, watchdogPass cursor and observation, requireWatchdogPrivileges, runWatchdog retry classification), src/leases.ts requireWorkerPrivileges and the transition helper, src/config.ts, src/cli.ts watchdog branch",
+    "infra/watchdog-role.sql; tests/helpers/watchdog-child.mjs and execution-child.mjs (standby poll and crash windows); tests/integration/watchdog-sql.test.ts and watchdog-connection.test.ts; tests/unit/watchdog-config.test.ts"
+  ],
+  "limitations": [
+    "I did not run tests, typecheck, lint or build. All pass counts and timings come from the host's committed evidence, and I have not confirmed them.",
+    "I had no git or diff tool, so I could not independently confirm that src/, migrations/, infra/ and config are byte-identical to the approved 62cfbf6 snapshot. That rests on the host's statement and the manifest SHA list.",
+    "I did not re-read migrations 0001-0003, src/db.ts transaction internals or the pinned PgQue SQL in this pass. I relied on the prior inspection and the committed tests for those.",
+    "Whether the watchdog-first sample is deterministic follows from the test structure. Its 251 ms watchdog latency is one local sample and says nothing about distribution.",
+    "I could not check that the evidence JSON reports correspond byte-for-byte to the test sources at the time they ran."
+  ]
+}
+```
+
+Host dispositions: S5C2-01 retained as an explicit operating limit under the approved prior-cursor retry rule; repeated observation failures can starve later pages until resolved. Document it in README/report and propose separating optional reporting from recovery progress in Slice6. S5C2-02 corrected README to distinguish the full221 run from the final15-case affected rerun. S5C2-03 corrected the sample-count annotation and disclosed overlapping failed/corrected initial runs; raw command/test outputs unchanged. One test/evidence extension and two fresh inspections used within the three-repair/four-inspection budget. Final closeout changes only documentation/status/evidence annotations, not executable code, tests, migrations, roles, dependencies or raw test results; those closeout edits were not re-inspected. Local main may fast-forward while preserving its pre-existing package/lock edits. No Slice6 implementation, deployment, push or comparative benchmark.

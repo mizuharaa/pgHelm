@@ -1,6 +1,6 @@
 # Slice 5 — Watchdog and automated recovery
 
-Implementation, integrated proof, and Codex Standards/Spec review are complete. Before implementation, the prior Slice 4 regression passed 171/171 including the actual CLI smoke. The integrated candidate passed **221/221 tests across 19 files**, zero failures/skips, in **329.54 s**; typecheck/lint/build also passed. Claude approved snapshot `62cfbf6` with four low findings. A test-only watchdog-first extension then passed **15/15** affected cases plus typecheck/lint. Fresh inspection of that extension is **PENDING**; this is not a claimed full222-case run.
+Slice 5 is complete for its approved scope. Before implementation, the prior Slice 4 regression passed 171/171 including the actual CLI smoke. The integrated candidate passed **221/221 tests across 19 files**, zero failures/skips, in **329.54 s**; typecheck/lint/build also passed. A test-only watchdog-first extension then passed **15/15** affected cases plus typecheck/lint. Fresh Claude inspection approved the extended snapshot `898d1b4`, with no high/medium findings. This is not a claimed full222-case run. The final report/status/evidence annotations are documentation-only closeout outside the inspected snapshot; executable code, tests and raw test results remain unchanged.
 
 ## A. What we built
 
@@ -93,7 +93,7 @@ These are distinct runs, not additive totals. The baseline does not validate new
 | `pnpm run typecheck`; `pnpm run lint`; `pnpm run build` | All exit **0** in the integrated checkout. Initial lint found an unused test logger; removed and lint rerun. | Strict types, lint and compilation. |
 | `pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-5-full.json` | **221/221 passed**, **19 files**, zero failures/skips, **329.54 s**, exit **0**. | Complete integrated regression, including prior dispatcher/execution/CLI paths and all new watchdog tests. |
 | `pnpm exec vitest run tests/integration/watchdog.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-5-watchdog-first.json` | **15/15 passed**, **31.12 s**, exit **0**; subsequent typecheck/lint exit **0**. | Final affected-file rerun adds deterministic watchdog-first process recovery, epoch N+2 acquisition, and recorded watchdog timestamp. Product code unchanged. |
-| Independent Codex Standards/Spec review at `53b34e5` | Both completed, no residual findings after repairs. Fresh Claude inspection **PENDING**. | Static review is separate from executed tests. |
+| Independent Codex Standards/Spec review at `53b34e5`; fresh Claude inspections at `62cfbf6` and `898d1b4` | Codex axes clear after repairs. Claude **APPROVED** both snapshots; final inspection 123.6 s, observed model `claude-opus-5-5`, CLI 2.1.302. No high/medium findings. | Static review is separate from host-executed tests. Low findings are repaired or explicitly recorded below. |
 
 Original SQL-lane command stdout/stderr, exit codes, timing and test reports are retained in [slice-5-sql-lane.json](evidence/slice-5-sql-lane.json), including the RED/GREEN runs. Baseline and host command evidence is collected in [slice-5-commands.json](evidence/slice-5-commands.json). The full221 run covers product/test snapshot `53b34e5`; it started before deletion of an unused test logger, with no executable test change. The later watchdog-first extension adds one test only; the affected runtime file is rerun, not represented as a new full222-case run.
 
@@ -119,6 +119,10 @@ No SQL transition defect was found in those 24 cases. The build initially lacked
 Unresolved limits: recovery requires PostgreSQL availability; execution additionally requires an available assigned worker. Long-lived contention can delay observation. Wall-clock jumps affect lease liveness, though epochs still fence authority. Incomplete cancellation cannot prevent arbitrary external effects. Recovery history remains unbounded until a separately approved safe retention policy exists. Invariants 3–5 and bounded runtime recovery/diagnostics have executable local evidence; production availability, prolonged overload and storage scalability remain unproved. Invariant 7 gains no destructive maintenance path, and invariant 10 permits no throughput or reliability extrapolation from these correctness tests.
 
 The narrow retry policy does not retry every availability failure: idle-in-transaction timeout `25P03`, idle-session timeout `57P05`, and resource errors such as `53300` (too many connections) stop the watchdog. An external supervisor/operator must restart it after resolving those conditions. Normal handshake/connection failures and the explicitly listed statement/transaction/lock timeouts do retry. A stalled Node process exceeding the 5-second idle transaction bound can therefore require restart; no production process supervisor was added here.
+
+Final review identified a liveness limitation (S5C2-01): the post-page observation query shares the page's success boundary. If that query repeatedly times out, for example because `pghelm.job` is locked, `runWatchdog` retains the prior cursor and rechecks the same page. With more shards than one page, later pages wait until the reporting failure clears even if expiry itself could proceed. This follows the approved prior-cursor retry rule and preserves safety, but bounded progress is conditional on observation success. Operational response: inspect `unknown_or_partial` warnings and database lock/statement timeouts, resolve the blocker, and confirm cursor progress. Separate recovery progress from optional observation in a reviewed follow-up before claiming robust recovery under prolonged reporting faults. No production liveness guarantee is claimed.
+
+The corrected initial runtime run overlapped the failed run's teardown in the same worktree; each had its own container but shared build/output directories. Its results were subsequently superseded by the isolated full regression and final affected-file run. The overlap is disclosed in the evidence index. Main's existing package/lock edits were preserved; they are outside the tested committed dependency graph.
 
 ## H. What I should understand
 
@@ -176,14 +180,15 @@ Recovery should leave a durable `expired` event with the old owner and new epoch
 ## J. Current project status
 
 - **Complete and tested:** Slice 4 baseline rerun; Slice 5 SQL recovery, restricted runtime/CLI, process crashes, status reporting, connection recovery, typecheck/lint/build.
-- **Pending closeout:** fresh Claude inspection; integrated full regression passed 221/221.
+- **Complete and reviewed:** Codex Standards/Spec review and final Claude approval at `898d1b4`; local closeout follows without executable changes.
+- **Known limits:** repeated observation failures can delay later shard pages; selected timeout/resource failures require external restart. Neither is represented as a production reliability guarantee.
 - **Deferred:** Prometheus/Grafana/OpenTelemetry integration, comparative throughput/storage benchmarks, retained-xmin experiments, retention deletion and production validation.
 - **No performance claim:** no speedup, jobs/sec, availability percentage or universal recovery SLA is established by this report.
 
 ## K. Next slice proposal
 
-After Slice 5 passes its gates, Slice 6 adds operational telemetry and basic backpressure: defined latency histograms, bounded worker/database concurrency reporting, safe label cardinality, tracing and dashboards. Expected changes include a small telemetry module, instrumentation at dispatch/start/finalization/recovery boundaries, metrics configuration, observability Compose files and focused instrumentation/overload tests. Job IDs belong in logs/traces rather than Prometheus labels. Existing fixed polling and pool caps remain the measured baseline before adaptive control is considered.
+Slice 6 adds operational telemetry and basic backpressure: defined latency histograms, bounded worker/database concurrency reporting, safe label cardinality, tracing and dashboards. Its plan should also separate optional watchdog observations from committed recovery progress and test a persistently blocked reporting query. Expected changes include `src/watchdog.ts`, a small telemetry module, instrumentation at dispatch/start/finalization/recovery boundaries, metrics configuration, observability Compose files and focused instrumentation/overload tests. Job IDs belong in logs/traces rather than Prometheus labels. Existing fixed polling and pool caps remain the measured baseline before adaptive control is considered.
 
-Slice 6 must not begin while this draft has pending acceptance fields or before explicit user approval. Comparative performance against an indexed mutable PostgreSQL queue remains a later controlled benchmark task.
+Slice 6 must not begin before explicit user approval. Comparative performance against an indexed mutable PostgreSQL queue remains a later controlled benchmark task.
 
 **STOP — Awaiting approval for the next slice.**

@@ -2,7 +2,7 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 5 adds independently runnable watchdogs for expired ownership and abandoned attempts. The integrated candidate passed all 221 tests across 19 files and typecheck/lint/build; Codex review is clear and fresh Claude inspection is pending. See [the Slice 5 report](docs/slice-5.md). Comparative throughput benchmarks remain deferred.**
+**Status: Slice 5 watchdog recovery is complete for its approved scope and Claude approved snapshot `898d1b4`. The full regression passed 221/221 across 19 files before a final test-only extension; the extended recovery file then passed 15/15, with typecheck/lint passing again. Product code and its successful build are unchanged. See [the Slice 5 report](docs/slice-5.md) for evidence and operational limits. Comparative throughput benchmarks remain deferred.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 
@@ -67,6 +67,8 @@ If shutdown arrives during a start transaction and that start commits, the handl
 After migrations, apply `infra/watchdog-role.sql` as the administrator, create a separate login belonging to `pghelm_watchdog`, and configure `WATCHDOG_DATABASE_URL`. Run `node --env-file-if-exists=.env dist/cli.js watchdog`; another process may run the same command. Defaults are a two-connection pool, pages of 32 shards, and a 250 ms pause between pages. No executor is launched: workers must already be assigned to shards. See [Slice 5](docs/slice-5.md) for setup and recovery proof.
 
 Watchdogs skip busy shard rows, revisit them after cursor wrap, and atomically record expired ownership. A recovered shard retains its retry deadline and attempt budget. Exhausted heads await an available worker for terminalization. Logs report page observations, not global backlog totals; a failed page can include already-committed shard transactions and is logged as `unknown_or_partial`. Durable `pghelm.coordination_event` rows are the recovery audit. An age observation alone does not establish a permanently stalled job.
+
+A repeatedly failing observation query keeps the prior page cursor, so later pages can wait until the read failure or lock clears. Also, idle-session/idle-transaction timeouts and resource errors such as too many connections require external restart under the narrow retry policy. These are documented operating limits, not production availability guarantees.
 
 The watchdog cannot read pgHelm payload columns or execute worker transitions. Pinned PgQue itself grants PUBLIC reads on metadata, retry records, and live event tables; those inherited source-payload reads remain. Do not treat this local role setup as isolation from all queue payloads.
 

@@ -14,9 +14,10 @@
     "Added runtime pending/exhausted/due retry observations after independent Spec review. Fourteen runtime cases then passed.",
     "Initial lint found one unused test logger; removed before final lint. Full suite started before that deletion; no executed logic changed.",
     "Main pre-existing package and lock edits are excluded; proof uses frozen committed dependencies in the isolated build worktree.",
-    "Recovery timing records are three local fault-injection samples using database timestamps. Direct takeover may beat watchdog expiry; winner is recorded. No throughput, percentile, SLA, storage improvement or speedup claim.",
+    "Final recovery timing records are four local fault-injection samples (three standby-takeover, one watchdog-first) using database timestamps. Direct takeover may beat watchdog expiry; winner is recorded. No throughput, percentile, SLA, storage improvement or speedup claim.",
     "Windows IPC invokes the CLI SIGTERM handler for graceful shutdown; this does not establish POSIX signal delivery. Worker crash tests forcibly terminate actual child processes.",
-    "After Claude approval with four low findings, add one deterministic watchdog-first process test. Product code remains unchanged. Affected runtime file now15cases rerun; full221 run predates the added case. Fresh inspection required for the extended snapshot."
+    "After Claude approval with four low findings, add one deterministic watchdog-first process test. Product code remains unchanged. Affected runtime file now15cases rerun; full221 run predates the added case. Fresh inspection required for the extended snapshot.",
+    "The failed and corrected initial runtime runs overlapped in one worktree during failed teardown; separate containers but shared dist/test-results. Later full regression and final affected-file run occurred without that overlap. Final Claude approved898d1b4; documentation-only closeout annotations are outside that snapshot."
   ],
   "commands": [
     {

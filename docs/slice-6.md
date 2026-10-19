@@ -1,6 +1,6 @@
 # Slice 6 — Observability and bounded concurrency
 
-Candidate report: full regression and final focused extensions passed. Codex Standards/Spec findings are repaired and re-reviewed; fresh Claude inspection is pending.
+Full regression and final focused extensions passed. Codex Standards/Spec findings are repaired and re-reviewed. Claude independently APPROVED snapshot 42beea9 with three nonblocking findings, documented below. Subsequent closeout changes are documentation only.
 
 ## A. What we built
 
@@ -94,6 +94,8 @@ Reproduced/repaired: watchdog observation lock starving later pages; listener cl
 
 Other exercised scenarios include exporter failure, exporter queue overflow, hung exporter shutdown, invalid trace context/endpoints, partial HTTP connections, port collision, monitor permission denial, SQL lock/transaction timeout, stale cache removal and recovery, sibling acquisition failure, real handler retries and worker crashes. SQL completion/fencing algorithms were not rewritten.
 
+Claude Opus 5.5 (reported model `claude-opus-5-5`) approved snapshot42beea9 after static inspection of the product paths, tests, permissions, stack and evidence. It did not execute tests. Its three low findings remain: traceparent affects exact-envelope deduplication; histogram collection rescans durations per bucket; worker/pool limits lack a measured safe ratio. The [metric contract](metrics.md#independent-review-follow-ups) records mitigations and the evidence still needed. No reviewer-estimated speedup or saturation threshold is accepted as a measurement.
+
 Remaining limits: history scans can time out at scale; traces can be sampled/dropped; uncooperative JavaScript cannot be forcibly stopped; external effects remain at least once; metrics may miss a commit observation and cannot replace reconciliation. Linux host-to-container loopback routing was not verified. Grafana's bundled Jaeger datasource was incompatible with Jaeger2.22's changed service API, so the dashboard links to the working Jaeger UI directly. No production deployment, storage-growth comparison, held-xmin run or throughput speedup is established.
 
 ## H. What I should understand
@@ -121,11 +123,12 @@ The smoke creates/stops its own pinned synthetic PostgreSQL container and exits 
 
 ## J. Current project status
 
-- Complete implementation: Slice6 candidate scope.
+- Complete implementation: Slice6 scope, with the three documented nonblocking limits.
 - Tested: focused runtime, telemetry/database/monitor lane checks and full pipeline smoke above.
 - Full regression:267/267 at4042650, before subsequent test-only extensions.
 - Final focused extensions:17/17 with final typecheck/lint passing; independent Codex Standards/Spec findings closed.
-- Pending: fresh Claude inspection and local integration preserving existing user edits.
+- Reviewed: independent Codex Standards/Spec reviews and Claude APPROVED at42beea9. Documentation-only closeout follows that reviewed snapshot.
+- Local integration verification is recorded in `docs/evidence/slice-6-integration.json` when complete; existing user dependency edits remain separate.
 - Deferred: comparative performance, held-xmin/storage stress and Slice7 benchmark evidence.
 
 ## K. Next slice proposal

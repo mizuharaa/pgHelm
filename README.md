@@ -2,7 +2,9 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 6 adds process metrics, database monitoring, distributed traces, a local Grafana dashboard and bounded worker groups. See [the measurement contract](docs/metrics.md) and [local stack walkthrough](docs/observability-stack.md). Slice 6 final verification/review is in progress; comparative throughput benchmarks remain deferred to Slice 7.**
+**Status: Slice 6 adds process metrics, database monitoring, distributed traces, a local Grafana dashboard and bounded worker groups. See [the measurement contract](docs/metrics.md) and [local stack walkthrough](docs/observability-stack.md). Slice 6 verification and independent Codex/Claude reviews are complete; comparative throughput benchmarks remain deferred to Slice 7.**
+
+Producer retries must replay the original envelope, including optional `traceparent`; changed trace context is currently quarantined as an identity conflict. See [known review follow-ups](docs/metrics.md#independent-review-follow-ups) for monitor scan cost and worker/pool sizing limits.
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 

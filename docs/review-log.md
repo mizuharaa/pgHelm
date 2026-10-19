@@ -2056,3 +2056,13 @@ Host disposition: accepted. Expanded to40jobs with a1200ms initial barrier spann
 Both independent reviewers inspected the test-only delta at `76bc570` and closed their findings. Standards: no new hard violations or warranted judgment findings. Spec: the medium gap is closed by inspection, no remaining findings. Neither reviewer ran tests; host evidence is full267/267 at4042650, then final17/17 at76bc570 with typecheck/lint passing. No product code changed between these snapshots. A fresh Claude inspection remains required before closeout.
 
 Summary: initial Standards1low, Spec1medium; after repair/re-review Standards0, Spec0. Findings remain separated by axis.
+
+## Slice 6 - final independent Claude inspection
+
+- Baseline: 8a45a9abb7d91c6dfda2c75e0fe187b95aa59d0a; reviewed snapshot: 42beea9; manifest SHA256: 7838a105c8ad9c4d460395002b14dca38ec63e4e37a036ce8facfd1b31ea8494.
+- Claudex Codex-build / Claude inspector; CLI 2.1.302; observed model claude-opus-5-5; process exit 0; verdict APPROVED. No permission denials. Raw provider diagnostics remain outside the repository.
+- Coverage: dispatcher atomicity/deduplication, worker lease/attempt/finalization/cancellation paths, watchdog cursor recovery, collector snapshots/permissions/cost, cached monitor, HTTP/export lifecycle, CLI/config, Compose/dashboard/smoke, tests and evidence timeline. Reviewer performed static inspection, not execution; unchanged earlier migrations and third-party library internals were not fully reaudited.
+- S6C1-01 (low): traceparent changes cause benign retry quarantine. Disposition: preserve existing exact-envelope contract in this slice; document replay-original-envelope requirement in README and metrics contract. No job loss or duplicate logical ingestion found. Future semantic change requires a focused regression.
+- S6C1-02 (low): histogram relation rescans per bucket. Disposition: documented finite-history ceiling with timeouts; measure collector overhead and evaluate single-pass aggregation in Slice 7. Static scan count is not a measured runtime factor or safe-capacity estimate.
+- S6C1-03 (low): no worker-to-pool ratio validation. Disposition: document tested two-shard/two-connection configuration and renewal starvation risk. General safe ratio remains unverified; evaluate under Slice 7 saturation tests. Do not assert a one-connection-per-shard rule guarantees safety.
+- No blocking findings. Codex Standards/Spec findings had separately closed at76bc570. Product source remains unchanged since4042650; final test-only extensions passed17/17 after full267/267. Following this approval, only documentation closeout and integration evidence change; those edits are not represented as Claude-reviewed code.

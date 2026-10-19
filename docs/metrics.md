@@ -59,3 +59,11 @@ To diagnose a slow job: check collection health and oldest pending age, inspect 
 `WORKER_CONCURRENCY=2` with `worker 0,1` starts at most two handlers, one per listed shard, sharing the bounded pool. Duplicate/empty/excess selections fail before work starts. It is explicit assignment, not autoscaling: unassigned shards wait. A fatal member failure cancels sibling loops and waits for their bounded cleanup. Handlers must cooperate with cancellation; the engine cannot forcibly stop arbitrary JavaScript or fence external services.
 
 The monitor cannot read pgHelm payloads or call engine transitions. `pg_read_all_stats` exposes SQL text to its trusted local role; pinned PgQue PUBLIC source/retry reads remain inherited. This is not production tenant isolation. Endpoints and dashboard stack are local synthetic tooling; no remote or production database access is enabled.
+
+## Independent review follow-ups
+
+Claude approved the Slice 6 snapshot with three nonblocking findings. These remain explicit limits, not demonstrated performance results:
+
+- S6C1-01: exact-envelope deduplication includes optional `traceparent`. Producers retrying the same logical job must replay the original envelope, including `createdAt` and `traceparent`. Changing only trace context creates a `logical_identity_conflict` quarantine; it does not create a second logical job or lose the accepted job. Excluding transport metadata needs a focused duplicate-ingestion regression before changing this contract.
+- S6C1-02: the latency histogram query rescans its durations relation per bucket and metric (42 scans by static review). The observed cost and safe retained-history size are not measured. Timeouts expose unhealthy collection and missing metrics. Measure this overhead and evaluate single-pass aggregation in Slice 7 before claiming large-scale monitoring capacity; no 40x performance inference is established.
+- S6C1-03: validation bounds worker slots and pool size independently, without a measured safe ratio. Many shard loops on a small pool can delay renewals and cause group shutdown. The exercised group was two shards on two connections; larger ratios are unverified. Start with that tested configuration and use separate bounded processes for experiments, then measure renewal latency and pool wait under load. A connection per shard is not a general safety guarantee.

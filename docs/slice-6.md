@@ -128,7 +128,7 @@ The smoke creates/stops its own pinned synthetic PostgreSQL container and exits 
 - Full regression:267/267 at4042650, before subsequent test-only extensions.
 - Final focused extensions:17/17 with final typecheck/lint passing; independent Codex Standards/Spec findings closed.
 - Reviewed: independent Codex Standards/Spec reviews and Claude APPROVED at42beea9. Documentation-only closeout follows that reviewed snapshot.
-- Local integration verification is recorded in `docs/evidence/slice-6-integration.json` when complete; existing user dependency edits remain separate.
+- Integrated into local main, preserving the existing user dependency edits. Frozen install, typecheck and build passed with exit0; observed command times were5.972s,21.266s and3.175s. See [integration evidence](evidence/slice-6-integration.json). No push or deployment was performed.
 - Deferred: comparative performance, held-xmin/storage stress and Slice7 benchmark evidence.
 
 ## K. Next slice proposal

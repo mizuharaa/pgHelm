@@ -1,0 +1,35 @@
+{
+  "recorded_at": "2026-10-19T23:30:16.222554+00:00",
+  "integrated_commit": "c96e4bb1505f00eff07e88faef48e5fc879e1f6d",
+  "cwd": "C:\\Users\\Khang\\pgHelm",
+  "original_main_commit": "8a45a9abb7d91c6dfda2c75e0fe187b95aa59d0a",
+  "preserved_user_changes": [
+    "package.json: typecheck dependency ^0.1.2",
+    "pnpm-lock.yaml: corresponding dependency entries"
+  ],
+  "commands": [
+    {
+      "command": "pnpm install --frozen-lockfile",
+      "exit_code": 0,
+      "seconds": 5.972,
+      "stdout": "Lockfile is up to date, resolution step is skipped\nProgress: resolved 1, reused 0, downloaded 0, added 0\nPackages: +18\n++++++++++++++++++\nProgress: resolved 18, reused 18, downloaded 0, added 6\nProgress: resolved 18, reused 18, downloaded 0, added 10\nProgress: resolved 18, reused 18, downloaded 0, added 16\nProgress: resolved 18, reused 18, downloaded 0, added 18, done\n\ndependencies:\n+ @opentelemetry/api 1.9.1\n+ @opentelemetry/exporter-trace-otlp-http 0.223.0\n+ @opentelemetry/resources 2.12.0\n+ @opentelemetry/sdk-trace-base 2.12.0\n+ @opentelemetry/sdk-trace-node 2.12.0\n+ @prometheus-io/client 0.16.1\n\nDone in 5.7s using pnpm v9.15.9\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm typecheck",
+      "exit_code": 0,
+      "seconds": 21.266,
+      "stdout": "\n> pghelm@0.1.0 typecheck C:\\Users\\Khang\\pgHelm\n> tsc --noEmit\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm build",
+      "exit_code": 0,
+      "seconds": 3.175,
+      "stdout": "\n> pghelm@0.1.0 build C:\\Users\\Khang\\pgHelm\n> tsc -p tsconfig.build.json\n\n",
+      "stderr": ""
+    }
+  ],
+  "product_unchanged_since": "40426506b983ba187f0d6d096dd6724d8f1c4e72",
+  "note": "Integration gates include pre-existing uncommitted user dependency additions. No full test rerun or benchmark is implied."
+}

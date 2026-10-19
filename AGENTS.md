@@ -1,6 +1,6 @@
 # Scope and approval
 
-Current authorization: Slice 5 watchdog and automated recovery, explicitly approved by "Run it urself then proceed" after the Slice 4 closeout and linked Slice 5 proposal. Apply docs/slice-0.md and docs/slice-5-plan.md. Rerun the prior smoke/regression proof, then implement the approved recovery scope. Complete automated verification and independent review, then stop before Slice 6. No retention deletion, telemetry stack, external paid services or comparative benchmark in this slice.
+Current authorization: Slice 6 observability and bounded concurrency, explicitly approved by "Continue next slice" after Slice 5. Apply docs/slice-0.md and docs/slice-6-plan.md. Include the reviewed watchdog observation-progress repair. Complete automated verification and independent review, then stop before Slice 7. No retention deletion, paid services, production connections or comparative benchmark in this slice.
 
 Read `docs/slice-0.md`, including its final review clarifications, and `docs/review-log.md` before project work. Keep all ten invariants and the slice acceptance criteria visible in reviews. Never connect to PlayerOne databases or services; use synthetic local workloads.
 

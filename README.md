@@ -2,7 +2,7 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 3 shard ownership and fenced acceptance verified: 126 automated tests pass; independent Claude inspection approved. The lease-only worker coordinates ownership; it does not run job handlers. Execution retries, watchdogs and benchmarks are not implemented yet.**
+**Status: Slice 4 execution and bounded retries are in verification. Slice 3 ownership/fencing remains the last completed review gate. The new worker runs a deterministic demo handler; watchdogs and comparative benchmarks remain deferred.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 
@@ -39,7 +39,13 @@ Integration suites create dedicated pinned PostgreSQL containers and stop only t
 
 ## Operational boundaries
 
-See [Slice 3](docs/slice-3.md) for the lease-only CLI, restricted role setup, transition protocol and evidence. The existing [Slice 2 smoke](docs/slice-2-smoke.md) still verifies durable ingestion. A successful start intent or lease acquisition is not proof that application logic ran.
+See [Slice 3](docs/slice-3.md) for the lease-only CLI and restricted login setup, and [the Slice 4 plan](docs/slice-4-plan.md) for execution and recovery boundaries. The existing [Slice 2 smoke](docs/slice-2-smoke.md) verifies durable ingestion. A successful start intent or lease acquisition is not proof that application logic ran.
+
+After migrations, reapply `infra/worker-role.sql` as the administrator to grant the new failure transition. With a separate restricted `WORKER_DATABASE_URL`, run `node --env-file-if-exists=.env dist/cli.js worker 0` for shard 0. Run another process with a different shard ID for parallel work. The `lease-worker` command still manages ownership without executing jobs. Workers run only the registered `demo.text` handler; arbitrary code in payloads is never executed.
+
+Execution uses at most three durable starts per job. Handler failures wait 1s then 2s before retry; crashes wait for lease expiry. A retrying head blocks that shard until success or terminal failure. No PgQue retry occurs after durable dispatch. Inspect `pghelm.attempt_outcome` and `pghelm.terminal` for failure codes and outcomes. A `LEASE_EXPIRED` terminal means the attempt budget was exhausted with unknown handler results, not proof that no external effect happened.
+
+`WORKER_POLL_MS` defaults to 100 and `HANDLER_TIMEOUT_MS` to 30000. Ctrl+C stops new work and requests cancellation, with a one-second cooperative drain. A still-running handler leaves its durable intent for expiry; it must honor cancellation to release its own resources. Leases fence accepted database writes, not external effects or synchronous user code. Handlers must use the stable idempotency scope/key with any external service that supports deduplication.
 
 - Migration advisory key: `(1346848837, 1)`; active dispatcher key: `(1346848837, 2)`; scheduler key: `(1346848837, 3)`.
 - New dispatch sources default to `MAX_BATCH_EVENTS=500` (ticker count trigger 250); 1,000 remains an explicit ceiling, not a capacity promise. Existing sources provisioned at 1,000 must keep `MAX_BATCH_EVENTS=1000`; lowering it fails the source-binding check. Never rewrite the stored limit or cursor to bypass that check. An existing `.env` may still explicitly set 1,000: check it before provisioning a new source, and select 500 for the new-source default while preserving 1,000 for existing bindings.

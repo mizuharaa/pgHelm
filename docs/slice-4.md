@@ -1,0 +1,115 @@
+# Slice 4 — Job execution and bounded retries
+
+Review candidate; full-suite and final independent inspection results are pending below. No performance claim follows from correctness-test duration.
+
+## A. What we built
+
+The `worker SHARD_ID` CLI now executes a typed deterministic `demo.text` handler using a restricted database login. It authorizes a durable attempt before calling the handler, renews its lease while asynchronous work runs, and accepts success only through the database fencing protocol. Handler failures retry after one and two seconds; three durable starts exhaust the job's budget. Process crashes leave durable intents that a replacement owner abandons and retries after lease expiry. Shutdown requests cancellation and stops new work.
+
+## B. Why we designed it this way
+
+Reuse the immutable inbox/history and single mutable coordination row per shard. Each process owns one explicit shard, so parallel processes scale across shards without another service, dependency or scheduler. Fixed retry policy keeps SQL readable: three durable starts including crashes, with head-of-line blocking inside a shard. Crash recovery waits for lease expiry; handler failures additionally use database retry timestamps. No PgQue retry runs after dispatch.
+
+Three starts is a conservative bound, not proof the handler ran three times: a process can die after committing its start but before invoking the handler. A terminal `LEASE_EXPIRED` outcome means the attempt budget was exhausted with uncertain handler results. It does not establish absence of an external effect. This policy is intentionally fixed in v1; changing it requires a reviewed migration.
+
+## C. Architecture changes
+
+```mermaid
+flowchart LR
+  P[PgQue] --> D[Atomic dispatch]
+  D --> I[Immutable inbox]
+  I --> S[TX: lock shard / authorize start / commit]
+  S --> H[Handler outside transaction]
+  H --> F[TX: lock shard / fence epoch / append outcome]
+  F --> T[Success or exhausted: terminal + advance]
+  F --> R[Retryable: retain head + due timestamp]
+  W[Replacement after lease expiry] --> S
+```
+
+Finalization first drains an in-flight lease renewal and checks cancellation, then performs fenced SQL. This local sequencing prevents a failed heartbeat from being ignored; PostgreSQL row locking remains the ownership authority. A lost COMMIT reply is reconciled by exact attempt identity and durable outcome, never by blindly rerunning a handler. Only the original in-memory invocation may reconcile an unresolved start token before its first handler call.
+
+## D. Database changes
+
+Migration `0004-execution.sql` preserves earlier migration bytes and upgrades existing history transactionally. It adds no table or index.
+
+| Table | Purpose and changes | Constraints, access and storage |
+|---|---|---|
+| `pghelm.shard` | Add `next_attempt_at` for the retained head's eligibility. Existing owner/epoch/expiry, head, attempt count and progress arbitrate scheduling. | CHECK requires a retained head and no active attempt when a retry is scheduled. Transitions lock with `FOR NO KEY UPDATE`, use fresh database time and READ COMMITTED, then update atomically. Indexed head lookup remains `(shard_id, ingest_seq)`. Fixed row count still creates MVCC churn on renewal/start/failure/completion. |
+| `pghelm.attempt_outcome` | Add `failure` kind, bounded `reason_code` and optional `next_attempt_at`. Append one outcome for an attempt; abandoned historical outcomes stay unchanged. | Existing attempt identity uniqueness/FKs remain; CHECK distinguishes success, handler failure and abandonment. Reads reconcile exact tokens. Extra immutable rows and existing indexes consume storage/WAL; append-oriented does not mean free. |
+| `pghelm.terminal` | Add failure terminals, `outcome_kind` and bounded `reason_code`. Keep unique job completion identity. | Composite FK now links `(attempt_id,outcome_kind)` to the actual immutable outcome, including abandonment after budget exhaustion. CHECK limits terminal kinds/reasons. Terminal insertion and progress advance commit together. History grows until a separately approved safe retention policy exists. |
+
+`fail_attempt` atomically schedules or terminalizes handler failure. Replacements for `start_attempt`, `complete_attempt` and `acquire_lease` support eligibility, exhaustion and typed outcomes. The restricted role gains only EXECUTE on the new failure function. No new direct table-write permission or PgQue permission is granted. Reapply `infra/worker-role.sql` after migration for existing worker logins.
+
+## E. File changes
+
+- `migrations/0004-execution.sql`: retry/terminal schema and fenced SQL transitions.
+- `src/leases.ts`: typed retry/failure APIs and exact durable reconciliation fields.
+- `src/execution.ts`, `src/handlers.ts`: bounded worker loop and typed demo handler.
+- `src/cli.ts`, `.env.example`: execution command, polling/handler deadline settings and safe error codes.
+- `infra/worker-role.sql`: narrow failure EXECUTE grant.
+- `tests/integration/execution-sql.test.ts`: SQL retry, race, rollback, response-loss, permissions and upgrade cases.
+- `tests/integration/execution.test.ts`, `tests/helpers/execution-child.mjs`: runtime behavior and actual child-process failure injection.
+- `tests/integration/execution-cli.test.ts`: actual publish/tick/dispatch/restricted-worker/terminal smoke.
+- `tests/integration/leases.test.ts`: permitted-function inventory now includes six transitions.
+- `AGENTS.md`, `README.md`, `docs/slice-4-plan.md`, this report, `docs/review-log.md`, `docs/evidence/slice-4-commands.json`, `docs/evidence/slice-4-tests.json`: scope, use, reviews and observed evidence.
+
+No dependency added. Main checkout's pre-existing package.json/pnpm-lock.yaml edits are excluded from verification and preserved.
+
+## F. Tests actually executed
+
+Host observed so far (exit 0 unless stated):
+
+| Command | Observed result | What it establishes |
+|---|---|---|
+| `pnpm install --frozen-lockfile` | Passed | Committed dependency graph installs. |
+| `pnpm typecheck` | Initial failure in new CLI test: env index typing and nullable pipe declarations; corrected, then passed. | Strict TypeScript checks, not concurrency correctness. |
+| `pnpm lint` | Passed | Repository lint rules. |
+| `pnpm build` | Passed | CLI/library compile. |
+| `pnpm exec vitest run tests/integration/execution-sql.test.ts tests/integration/leases.test.ts tests/integration/migrations.test.ts --reporter=verbose` | 50/50 passed, 3 files; 54.54s Vitest duration. | Retry SQL, old lease invariants and migrations coexist on real pinned PostgreSQL. |
+| `pnpm exec vitest run tests/integration/execution-cli.test.ts --reporter=verbose` | RED: unknown worker command before CLI wiring; GREEN: 1/1 passed, 13.54s. | Five published jobs reach five unique accepted successes through the actual CLI using restricted worker credentials, then clean shutdown and idle dispatch. |
+
+The five-job smoke tests wiring and correctness only. It is not a throughput or capacity result. Full-suite results and raw command/test evidence will be added after the integrated run. Builder-specific focused runs are supplemental, not substitutes for host verification.
+
+## G. Failure audit
+
+Examined: handler exception/timeout, unknown handler, expired/wrong ownership, competing success/failure, lock-wait expiry, rollback/backend death, lost start/success/failure COMMIT replies, repeated process kills before completion and after a simulated effect, cooperative/uncooperative shutdown, poison heads, and migration over prior history.
+
+Reproduced and repaired during development: retry due-state CHECK violation; a failed terminal incorrectly reported as already completed; uppercase valid UUID rejected by textual comparison; and finalization racing a failed lease renewal. The UUID repair normalizes only the identity comparison, preserving payload/idempotency data. The renewal repair drains the in-flight renewal and suppresses new renewals during finalization. Independent final review is pending.
+
+Limits: arbitrary synchronous CPU code cannot be interrupted by AbortSignal; asynchronous handlers must release their own resources. Lease fencing protects accepted database writes, not arbitrary external effects. Test fixture idempotency is not proof that a remote service supports the same contract. No watchdog, load benchmark, retention deletion, long-held-xmin test or production availability test is included. Invariants 1–6 and 8–9 have bounded local test evidence across slices; retention safety has no destructive implementation yet, and invariant 10 prohibits performance conclusions until a reproducible benchmark exists.
+
+## H. What I should understand
+
+1. **Attempt versus effect versus accepted completion.** A commits a start, calls a service successfully, then crashes. B later retries. Database fencing stops A's stale completion, but cannot undo the service call. The stable idempotency scope/key is how a cooperating destination deduplicates that repeated call.
+2. **A lost response does not imply rollback.** If PostgreSQL commits success and the socket drops before the reply, repeating the handler is unsafe. Read the exact attempt's durable success instead. If a start never committed, the handler must never run.
+3. **Retry order has a cost.** Job A fails and is due in one second. Job B on the same shard waits behind A; a job on another shard can run. This makes pending discovery an indexed forward seek and recovery easy to explain, but can reduce utilization for uneven workloads.
+
+## I. How I can verify it myself
+
+From the reviewed checkout, with Docker Linux containers running:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm lint
+pnpm build
+pnpm exec vitest run tests/integration/execution-cli.test.ts --reporter=verbose
+pnpm exec vitest run tests/integration/execution-sql.test.ts tests/integration/execution.test.ts --reporter=verbose
+pnpm run test --reporter=verbose --reporter=json --outputFile.json=test-results/slice-4.json
+```
+
+Each integration suite creates its own disposable pinned PostgreSQL container. The CLI case publishes, ticks, stages and executes automatically; expected output is its passing named test, with durable terminal assertions. Existing local Compose data is not reset. For interactive execution, follow README's restricted login setup and run `node --env-file-if-exists=.env dist/cli.js worker 0`; use another shard ID in another process for parallel work.
+
+## J. Current project status
+
+- Complete implementation: Slice 4 SQL, runtime and CLI.
+- Tested: focused SQL, CLI and compile/lint gates described above.
+- Partially tested: integrated full regression and independent final inspection pending.
+- Blocked: no current infrastructure blocker; no comparative speedup claim is established.
+- Deferred: Slice 5 supervisor/reconciliation, Slice 6 telemetry/backpressure, Slice 7 comparative benchmarks and long-running stress tests.
+
+## K. Next slice proposal
+
+Slice 5 adds an independent watchdog process role using the existing shard arbitration and history, with idempotent recovery/reconciliation under competing watchdogs. Expected paths: `src/watchdog.ts`, `src/cli.ts`, focused SQL migration only if necessary, `tests/integration/watchdog.test.ts`, configuration/docs and recorded evidence. It comes next because a restartable worker alone does not establish autonomous detection and diagnosis of stalled work. Scope and exact recovery algorithm require the next approved plan. Do not implement telemetry infrastructure or benchmark claims as part of this closeout.
+
+**STOP — Awaiting approval for the next slice.**

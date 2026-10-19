@@ -1,6 +1,6 @@
 # Scope and approval
 
-Current authorization: Slice 3 shard leasing and fencing, explicitly approved by "Continue" after the passing Slice 2 smoke and the Slice 3 proposal. Apply docs/slice-0.md and docs/slice-3-plan.md. Complete automated verification and independent review, then stop before Slice 4. No handler registry, external effects, retry scheduler or watchdog in this slice.
+Current authorization: Slice 4 job execution and retries, explicitly approved by "When will the run succeeds? Speedrun the build" after the Slice 3 closeout and the request to build toward real benchmarks. Apply docs/slice-0.md and docs/slice-4-plan.md. Complete automated verification and independent review, then stop before Slice 5. No watchdog, retention, telemetry stack, external paid services or comparative benchmark in this slice.
 
 Read `docs/slice-0.md`, including its final review clarifications, and `docs/review-log.md` before project work. Keep all ten invariants and the slice acceptance criteria visible in reviews. Never connect to PlayerOne databases or services; use synthetic local workloads.
 

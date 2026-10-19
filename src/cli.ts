@@ -6,18 +6,26 @@ import { requireConsumer, runTicker, schedulerCall } from './ticker.js';
 import { requireSmokeQueue, smoke } from './smoke.js';
 import { DispatchFailure, dispatchOnce, provisionSource, publishDemo, requireSource, runDispatcher } from './dispatcher.js';
 import { runLeaseWorker } from './worker.js';
+import { runExecutionWorker } from './execution.js';
+import { demoHandlers } from './handlers.js';
 
 const logger = pino();
 async function main() {
   const command = process.argv[2];
-  if (command === 'lease-worker') {
+  if (command === 'lease-worker' || command === 'worker') {
     const config = readWorkerConfig(process.argv[3]);
     const pool = createPool(config.databaseUrl, { max: config.poolMax });
     const controller = new AbortController();
     const stop = () => controller.abort();
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
-    try { await runLeaseWorker(pool, config, controller.signal, logger); }
+    try {
+      if (command === 'lease-worker') await runLeaseWorker(pool, config, controller.signal, logger);
+      else await runExecutionWorker(pool, { ...config,
+        pollMs: Number(process.env.WORKER_POLL_MS ?? 100),
+        handlerTimeoutMs: Number(process.env.HANDLER_TIMEOUT_MS ?? 30_000),
+      }, demoHandlers, controller.signal, logger);
+    }
     finally {
       process.removeListener('SIGINT', stop);
       process.removeListener('SIGTERM', stop);
@@ -91,6 +99,7 @@ main().catch((error: unknown) => {
     'Unknown command', 'ENGINE_CONFIG_MISMATCH', 'SOURCE_BINDING_MISMATCH',
     'WORKER_PRIVILEGES_TOO_BROAD', 'SHARD_NOT_FOUND', 'LEASE_NOT_CURRENT', 'ATTEMPT_ACTIVE',
     'ATTEMPT_MISMATCH', 'HEAD_MISMATCH',
+    'HANDLER_DID_NOT_STOP', 'EXECUTION_ENVELOPE_INVALID',
     'Invalid worker configuration: separate WORKER_DATABASE_URL and bounded lease settings required',
     'Use an explicit local pghelm database URL without query parameters',
     'Invalid configuration: set DATABASE_URL and valid queue, consumer, and pool bounds',

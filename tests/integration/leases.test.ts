@@ -420,9 +420,9 @@ describe.sequential('Slice 3 real PostgreSQL ownership and fencing', () => {
         FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='pghelm'`)).rows;
       for (const fn of functions) {
         expect(fn.public).toBe(false);
-        expect(fn.allowed).toBe(Object.hasOwn(signatures, fn.proname));
+        expect(fn.allowed).toBe(Object.hasOwn(signatures, fn.proname) || fn.proname === 'fail_attempt');
       }
-      expect(functions.filter(fn => fn.allowed)).toHaveLength(5);
+      expect(functions.filter(fn => fn.allowed)).toHaveLength(6);
     } finally { await worker.end(); }
   });
 });

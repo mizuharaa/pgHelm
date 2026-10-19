@@ -180,4 +180,18 @@ describe('bounded process telemetry', () => {
     await closing;
     expect(server.listening).toBe(false);
   }, 3000);
+  it('includes callback-refreshed gauges in the same scrape', async () => {
+    const telemetry = createTelemetry('worker');
+    let active = 2;
+    const server = await telemetry.serve(0, () => {
+      telemetry.gauge('active_jobs', active);
+      return '';
+    });
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/metrics`;
+      expect(await (await fetch(url)).text()).toContain('metric="active_jobs",role="worker"} 2');
+      active = 0;
+      expect(await (await fetch(url)).text()).toContain('metric="active_jobs",role="worker"} 0');
+    } finally { await telemetry.close(); }
+  });
 });

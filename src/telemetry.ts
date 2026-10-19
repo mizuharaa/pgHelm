@@ -109,8 +109,9 @@ export function createTelemetry(role: TelemetryRole, options: { traceEndpoint?: 
         if (request.method !== 'GET' && request.method !== 'HEAD') {
           response.writeHead(405, { Allow: 'GET, HEAD' }).end(); return;
         }
-        void registry.metrics().then(text => {
-          const body = `${text}\n${onMetrics()}`;
+        void Promise.resolve().then(async () => {
+          const cached = onMetrics();
+          const body = `${await registry.metrics()}\n${cached}`;
           response.writeHead(200, { 'Content-Type': registry.contentType, 'Cache-Control': 'no-store' });
           response.end(request.method === 'HEAD' ? undefined : body);
         }).catch(() => { response.writeHead(503).end('METRICS_UNAVAILABLE\n'); });

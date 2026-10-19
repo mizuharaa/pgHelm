@@ -1,0 +1,1079 @@
+{
+  "recorded_at": "2026-10-19T20:07:45.463622+00:00",
+  "results": [
+    {
+      "command": [
+        "docker",
+        "compose",
+        "--progress",
+        "plain",
+        "-p",
+        "pghelm-slice6-observability-proof",
+        "-f",
+        "infra/observability/compose.yaml",
+        "config",
+        "--quiet"
+      ],
+      "exit_code": 0,
+      "seconds": 0.442,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "docker",
+        "compose",
+        "--progress",
+        "plain",
+        "-p",
+        "pghelm-slice6-observability-proof",
+        "-f",
+        "infra/observability/compose.yaml",
+        "up",
+        "-d"
+      ],
+      "exit_code": 0,
+      "seconds": 2.879,
+      "stdout": "",
+      "stderr": " Network pghelm-slice6-observability-proof_default Creating \n Network pghelm-slice6-observability-proof_default Creating \n Network pghelm-slice6-observability-proof_default Created \n Network pghelm-slice6-observability-proof_default Created \n Container pghelm-slice6-observability-proof-prometheus-1 Creating \n Container pghelm-slice6-observability-proof-grafana-1 Creating \n Container pghelm-slice6-observability-proof-jaeger-1 Creating \n Container pghelm-slice6-observability-proof-prometheus-1 Created \n Container pghelm-slice6-observability-proof-jaeger-1 Created \n Container pghelm-slice6-observability-proof-grafana-1 Created \n Container pghelm-slice6-observability-proof-grafana-1 Starting \n Container pghelm-slice6-observability-proof-jaeger-1 Starting \n Container pghelm-slice6-observability-proof-prometheus-1 Starting \n Container pghelm-slice6-observability-proof-grafana-1 Started \n Container pghelm-slice6-observability-proof-jaeger-1 Started \n Container pghelm-slice6-observability-proof-prometheus-1 Started \n"
+    },
+    {
+      "url": "http://127.0.0.1:9090/-/ready",
+      "result": "Prometheus Server is Ready.\n"
+    },
+    {
+      "url": "http://127.0.0.1:3001/api/health",
+      "result": {
+        "database": "ok",
+        "version": "13.2.4",
+        "commit": "0e79aef9d91abf3bdadae9af15763029072fb45b"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:16686/api/v3/services",
+      "result": {
+        "services": []
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3001/api/dashboards/uid/pghelm-overview",
+      "result": {
+        "meta": {
+          "type": "db",
+          "canSave": true,
+          "canEdit": true,
+          "canAdmin": true,
+          "canStar": true,
+          "canDelete": true,
+          "slug": "pghelm-local-operations",
+          "url": "/d/pghelm-overview/pghelm-local-operations",
+          "expires": "0001-01-01T00:00:00Z",
+          "created": "2026-10-19T20:07:35Z",
+          "updated": "2026-10-19T20:07:35Z",
+          "updatedBy": "Anonymous",
+          "createdBy": "Anonymous",
+          "version": 1,
+          "hasAcl": false,
+          "isFolder": false,
+          "apiVersion": "v0alpha1",
+          "folderId": 86256168816640,
+          "folderUid": "fg1qat8pdtudcb",
+          "folderTitle": "pgHelm",
+          "folderUrl": "/dashboards/f/fg1qat8pdtudcb/pghelm",
+          "provisioned": true,
+          "provisionedExternalId": "pghelm.json",
+          "annotationsPermissions": {
+            "dashboard": {
+              "canAdd": true,
+              "canEdit": true,
+              "canDelete": true
+            }
+          }
+        },
+        "dashboard": {
+          "editable": false,
+          "id": 86256555294720,
+          "links": [
+            {
+              "targetBlank": true,
+              "title": "Jaeger trace search",
+              "type": "link",
+              "url": "http://127.0.0.1:16686"
+            }
+          ],
+          "panels": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Acknowledged process observations since restart. Lost COMMIT replies can undercount; reconcile durable records.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "ops"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 0
+              },
+              "id": 1,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "sum by (event) (rate(pghelm_events_total{event=~\"jobs_dispatched|completed\"}[$__rate_interval]))",
+                  "legendFormat": "{{event}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Observed process throughput",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Estimated 1-minute change in retained successful terminal rows. No retention in v1; future retention/reset invalidates this rate.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "ops"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 0
+              },
+              "id": 2,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "clamp_min(delta(pghelm_terminal_jobs{outcome=\"success\"}[1m]),0)/60",
+                  "legendFormat": "durable success",
+                  "refId": "A"
+                }
+              ],
+              "title": "Durable successful completions / second",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Recent process duration histogram. Handler timing ends when application logic settles, separately from durable completion.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 8
+              },
+              "id": 3,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "histogram_quantile(0.95, sum by (le,stage) (rate(pghelm_duration_seconds_bucket[$__rate_interval])))",
+                  "legendFormat": "{{stage}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Handler and dispatch p95",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Entire retained-history distributions, not a recent window. Enqueue starts at DB event insertion, not producer COMMIT. Empty histories have no percentile.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 8
+              },
+              "id": 4,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "histogram_quantile(0.95, sum by(le)(pghelm_enqueue_to_dispatch_seconds_bucket))",
+                  "legendFormat": "enqueue to dispatch",
+                  "refId": "A"
+                },
+                {
+                  "expr": "histogram_quantile(0.95, sum by(le)(pghelm_dispatch_to_start_seconds_bucket))",
+                  "legendFormat": "dispatch to first start",
+                  "refId": "B"
+                },
+                {
+                  "expr": "histogram_quantile(0.95, sum by(le)(pghelm_enqueue_to_start_seconds_bucket))",
+                  "legendFormat": "enqueue to first start",
+                  "refId": "C"
+                }
+              ],
+              "title": "Retained durable latency p95",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Current database snapshot. Missing data means unavailable observation, not an empty queue.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 16
+              },
+              "id": 5,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_pending_jobs",
+                  "legendFormat": "pending jobs",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_active_leases",
+                  "legendFormat": "active leases",
+                  "refId": "B"
+                }
+              ],
+              "title": "Pending jobs and active leases",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Oldest pending age and maximum source ticker/consumer lag; these show where progress stopped.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 16
+              },
+              "id": 6,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_oldest_pending_age_seconds",
+                  "legendFormat": "oldest pending",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_pgque_ticker_age_seconds",
+                  "legendFormat": "ticker age",
+                  "refId": "B"
+                },
+                {
+                  "expr": "pghelm_pgque_consumer_lag_seconds",
+                  "legendFormat": "consumer lag",
+                  "refId": "C"
+                }
+              ],
+              "title": "Backlog and PgQue age",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Durable retained-history counts. Failure outcomes include retryable attempts; terminal failure is separate.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 24
+              },
+              "id": 7,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_retry_attempts",
+                  "legendFormat": "retry starts",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_terminal_jobs{outcome=\"failure\"}",
+                  "legendFormat": "terminal failures",
+                  "refId": "B"
+                },
+                {
+                  "expr": "pghelm_quarantined_events",
+                  "legendFormat": "quarantined events",
+                  "refId": "C"
+                }
+              ],
+              "title": "Retained retries, failures and quarantine",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Observed process events; audit tables remain authoritative. Export failures do not roll back execution.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "ops"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 24
+              },
+              "id": 8,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "sum by(event)(rate(pghelm_events_total{event=~\"watchdog_recovered|renewal_failed|stale_completion_rejected|trace_export_failed|watchdog_observation_failed\"}[$__rate_interval]))",
+                  "legendFormat": "{{event}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Recovery and execution errors / second",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Configured process cap and current active handlers. A stalled external call can outlive lease ownership.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 32
+              },
+              "id": 9,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_runtime{role=\"worker\"}",
+                  "legendFormat": "{{metric}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Worker concurrency",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Native pool values per process plus database-wide connections and waiting sessions.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 32
+              },
+              "id": 10,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_pool_connections",
+                  "legendFormat": "{{role}} {{state}}",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_database_connections",
+                  "legendFormat": "database connections",
+                  "refId": "B"
+                },
+                {
+                  "expr": "pghelm_database_lock_waits",
+                  "legendFormat": "database lock waits",
+                  "refId": "C"
+                }
+              ],
+              "title": "Database connections and pool bounds",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Heap measure uses pg_table_size including TOAST/auxiliary storage; indexes are separate. PgQue is not total engine storage.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "bytes"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 40
+              },
+              "id": 11,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_database_heap_bytes",
+                  "legendFormat": "{{group}} heap",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_database_index_bytes",
+                  "legendFormat": "{{group}} indexes",
+                  "refId": "B"
+                }
+              ],
+              "title": "Heap and indexes by storage group",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "PostgreSQL statistics estimates, not exact physical bloat. Coordination updates still incur MVCC churn.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 40
+              },
+              "id": 12,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_database_dead_tuples",
+                  "legendFormat": "{{group}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Dead tuple estimates",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Cluster-wide resettable cumulative gauge; derivative estimates bytes/sec. Stats resets and other databases affect this series.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "Bps"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 48
+              },
+              "id": 13,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "clamp_min(deriv(pghelm_database_wal_bytes[1m]),0)",
+                  "legendFormat": "cluster WAL bytes/sec",
+                  "refId": "A"
+                }
+              ],
+              "title": "Cluster WAL generation",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Maximum relation ages per group. Rising ages require vacuum and maintenance investigation.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 48
+              },
+              "id": 14,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_database_xid_age",
+                  "legendFormat": "{{group}} xid age",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_database_multixact_age",
+                  "legendFormat": "{{group}} multixact age",
+                  "refId": "B"
+                }
+              ],
+              "title": "Transaction ID maintenance pressure",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Prometheus transport health only. Monitor collector health must also succeed; reachable HTTP does not prove a fresh DB snapshot.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 56
+              },
+              "id": 15,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "up{job=\"pghelm\"}",
+                  "legendFormat": "{{process_role}}",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_monitor_collection_success",
+                  "legendFormat": "DB snapshot success",
+                  "refId": "B"
+                }
+              ],
+              "title": "Process scrape health",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Nonzero values require investigation. Negative timestamp intervals are excluded, never forced into latency buckets.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 56
+              },
+              "id": 16,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_pgque_sources",
+                  "legendFormat": "provisioned sources",
+                  "refId": "A"
+                },
+                {
+                  "expr": "pghelm_pgque_missing_sources",
+                  "legendFormat": "missing source",
+                  "refId": "B"
+                },
+                {
+                  "expr": "pghelm_pgque_paused_tickers",
+                  "legendFormat": "paused ticker",
+                  "refId": "C"
+                },
+                {
+                  "expr": "pghelm_enqueue_to_dispatch_seconds_invalid_samples",
+                  "legendFormat": "invalid dispatch time",
+                  "refId": "D"
+                },
+                {
+                  "expr": "pghelm_dispatch_to_start_seconds_invalid_samples",
+                  "legendFormat": "invalid start time",
+                  "refId": "E"
+                },
+                {
+                  "expr": "pghelm_enqueue_to_start_seconds_invalid_samples",
+                  "legendFormat": "invalid enqueue/start time",
+                  "refId": "F"
+                }
+              ],
+              "title": "PgQue source health and excluded clock samples",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Age of last successful DB snapshot. NaN before first success. Failed collection hides the prior snapshot rather than claiming it is current.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 64
+              },
+              "id": 17,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_monitor_snapshot_age_seconds",
+                  "legendFormat": "snapshot age",
+                  "refId": "A"
+                }
+              ],
+              "title": "Monitor freshness",
+              "type": "timeseries"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "pghelm-prometheus"
+              },
+              "description": "Counts retained audit records, including committed recovery whose response was lost. Does not count external side effects.",
+              "fieldConfig": {
+                "defaults": {
+                  "min": 0,
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 64
+              },
+              "id": 18,
+              "options": {
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom"
+                },
+                "tooltip": {
+                  "mode": "multi"
+                }
+              },
+              "targets": [
+                {
+                  "expr": "pghelm_lease_transitions",
+                  "legendFormat": "{{transition}}",
+                  "refId": "A"
+                }
+              ],
+              "title": "Durable lease transitions",
+              "type": "timeseries"
+            }
+          ],
+          "refresh": "5s",
+          "schemaVersion": 41,
+          "tags": [
+            "pghelm",
+            "local"
+          ],
+          "time": {
+            "from": "now-15m",
+            "to": "now"
+          },
+          "timezone": "browser",
+          "title": "pgHelm local operations",
+          "uid": "pghelm-overview",
+          "version": 1
+        }
+      }
+    },
+    {
+      "url": "http://127.0.0.1:3001/api/datasources/uid/pghelm-prometheus/health",
+      "result": {
+        "details": {
+          "application": "Prometheus",
+          "features": {
+            "rulerApiEnabled": false
+          }
+        },
+        "message": "Successfully queried the Prometheus API.",
+        "status": "OK"
+      }
+    },
+    {
+      "command": [
+        "docker",
+        "compose",
+        "--progress",
+        "plain",
+        "-p",
+        "pghelm-slice6-observability-proof",
+        "-f",
+        "infra/observability/compose.yaml",
+        "exec",
+        "-T",
+        "prometheus",
+        "promtool",
+        "check",
+        "config",
+        "/etc/prometheus/prometheus.yml"
+      ],
+      "exit_code": 0,
+      "seconds": 1.265,
+      "stdout": "Checking /etc/prometheus/prometheus.yml\n SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax\n\n",
+      "stderr": ""
+    },
+    {
+      "exporter": {
+        "ready": true,
+        "traceId": "55e73c126ed8c6eded47dbacdf90c8b8"
+      }
+    },
+    {
+      "url": "http://127.0.0.1:9465/metrics",
+      "result": "# HELP pghelm_events_total Observed process events; durable records remain authoritative.\n# TYPE pghelm_events_total counter\npghelm_events_total{event=\"completed\",role=\"worker\"} 1\n\n# HELP pghelm_duration_seconds Duration between the documented stage boundaries in seconds.\n# TYPE pghelm_duration_seconds histogram\npghelm_duration_seconds_bucket{le=\"0.001\",role=\"worker\",stage=\"handler\"} 0\npghelm_duration_seconds_bucket{le=\"0.005\",role=\"worker\",stage=\"handler\"} 0\npghelm_duration_seconds_bucket{le=\"0.01\",role=\"worker\",stage=\"handler\"} 0\npghelm_duration_seconds_bucket{le=\"0.025\",role=\"worker\",stage=\"handler\"} 0\npghelm_duration_seconds_bucket{le=\"0.05\",role=\"worker\",stage=\"handler\"} 0\npghelm_duration_seconds_bucket{le=\"0.1\",role=\"worker\",stage=\"handler\"} 0\npghelm_duration_seconds_bucket{le=\"0.25\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"0.5\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"1\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"2.5\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"5\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"10\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"30\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"60\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_bucket{le=\"+Inf\",role=\"worker\",stage=\"handler\"} 1\npghelm_duration_seconds_sum{role=\"worker\",stage=\"handler\"} 0.25\npghelm_duration_seconds_count{role=\"worker\",stage=\"handler\"} 1\n\n# HELP pghelm_runtime Current bounded runtime resource usage and limits.\n# TYPE pghelm_runtime gauge\npghelm_runtime{metric=\"active_jobs\",role=\"worker\"} 0\npghelm_runtime{metric=\"concurrency_limit\",role=\"worker\"} 2\n\n# HELP pghelm_pool_connections Native pg pool usage and configured capacity.\n# TYPE pghelm_pool_connections gauge\n\n"
+    },
+    {
+      "url": "http://127.0.0.1:9090/api/v1/query?query=pghelm_events_total%7Bevent%3D%22completed%22%2Crole%3D%22worker%22%7D",
+      "result": {
+        "status": "success",
+        "data": {
+          "resultType": "vector",
+          "result": [
+            {
+              "metric": {
+                "__name__": "pghelm_events_total",
+                "event": "completed",
+                "instance": "host.docker.internal:9465",
+                "job": "pghelm",
+                "process_role": "worker",
+                "role": "worker"
+              },
+              "value": [
+                1792440458.813,
+                "1"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "url": "http://127.0.0.1:16686/api/traces/55e73c126ed8c6eded47dbacdf90c8b8",
+      "result": {
+        "data": [
+          {
+            "traceID": "55e73c126ed8c6eded47dbacdf90c8b8",
+            "spans": [
+              {
+                "traceID": "55e73c126ed8c6eded47dbacdf90c8b8",
+                "spanID": "1105de6f4db1482a",
+                "flags": 1,
+                "operationName": "worker.handler",
+                "references": [],
+                "startTime": 1792440457779000,
+                "duration": 1028,
+                "tags": [
+                  {
+                    "key": "otel.scope.name",
+                    "type": "string",
+                    "value": "pghelm"
+                  },
+                  {
+                    "key": "job.id",
+                    "type": "string",
+                    "value": "synthetic-observability-smoke"
+                  },
+                  {
+                    "key": "span.kind",
+                    "type": "string",
+                    "value": "internal"
+                  }
+                ],
+                "logs": [],
+                "processID": "p1",
+                "warnings": null
+              }
+            ],
+            "processes": {
+              "p1": {
+                "serviceName": "pghelm-worker",
+                "tags": []
+              }
+            },
+            "warnings": null
+          }
+        ],
+        "total": 0,
+        "limit": 0,
+        "offset": 0,
+        "errors": null
+      }
+    },
+    {
+      "dashboard_queries_valid": true,
+      "panels": 18
+    },
+    {
+      "command": [
+        "docker",
+        "compose",
+        "--progress",
+        "plain",
+        "-p",
+        "pghelm-slice6-observability-proof",
+        "-f",
+        "infra/observability/compose.yaml",
+        "ps",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.612,
+      "stdout": "{\"Command\":\"\\\"/run.sh\\\"\",\"CreatedAt\":\"2026-10-19 16:07:27 -0400 EDT\",\"Engine\":\"\",\"ExitCode\":0,\"Health\":\"\",\"ID\":\"880d39df28d4\",\"Image\":\"grafana/grafana:13.2.4@sha256:dbbc38ea21103cefb50396340cd88afec779c7e070b0a7bf5a75b4ce46651d3f\",\"Labels\":\"com.docker.compose.project.config_files=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability\\\\compose.yaml,com.docker.compose.project.working_dir=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability,com.docker.compose.service=grafana,com.docker.compose.version=5.5.1,org.opencontainers.image.source=https://github.com/grafana/grafana,com.docker.compose.container-number=1,com.docker.compose.image=sha256:7b22f3edf947329d75eba7a62d9f6ea1ac1e786736813ef7a98cfb275a52e49b,desktop.docker.io/binds/0/SourceKind=hostFile,desktop.docker.io/binds/1/SourceKind=hostFile,desktop.docker.io/binds/1/Target=/var/lib/grafana/dashboards,desktop.docker.io/ports.scheme=v2,com.docker.compose.config-hash=0998804004b41143b721259e2e51dc941421f9ae58c192f4cfe945abdfc18030,com.docker.compose.depends_on=,com.docker.compose.oneoff=False,com.docker.compose.project=pghelm-slice6-observability-proof,desktop.docker.io/binds/0/Source=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability\\\\grafana\\\\provisioning,desktop.docker.io/binds/0/Target=/etc/grafana/provisioning,desktop.docker.io/binds/1/Source=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability\\\\grafana\\\\dashboards,desktop.docker.io/ports/3000/tcp=127.0.0.1:3001,maintainer=Grafana Labs \\u003chello@grafana.com\\u003e\",\"LocalVolumes\":\"0\",\"Mounts\":\"/run/desktop/m\u2026,/run/desktop/m\u2026\",\"Name\":\"pghelm-slice6-observability-proof-grafana-1\",\"Names\":\"pghelm-slice6-observability-proof-grafana-1\",\"Networks\":\"pghelm-slice6-observability-proof_default\",\"Ports\":\"127.0.0.1:3001-\\u003e3000/tcp\",\"Project\":\"pghelm-slice6-observability-proof\",\"Publishers\":[{\"URL\":\"127.0.0.1\",\"TargetPort\":3000,\"PublishedPort\":3001,\"Protocol\":\"tcp\"}],\"RunningFor\":\"13 seconds ago\",\"Service\":\"grafana\",\"Size\":\"0B\",\"State\":\"running\",\"Status\":\"Up 12 seconds\"}\n{\"Command\":\"\\\"/cmd/jaeger/jaeger-\u2026\\\"\",\"CreatedAt\":\"2026-10-19 16:07:27 -0400 EDT\",\"Engine\":\"\",\"ExitCode\":0,\"Health\":\"\",\"ID\":\"184931ae0dcb\",\"Image\":\"cr.jaegertracing.io/jaegertracing/jaeger:2.22.0@sha256:836b967b5abcf1f7758066aa6b348619267a2f1459f72d472840570f9bd88a17\",\"Labels\":\"desktop.docker.io/ports/16686/tcp=127.0.0.1:16686,com.docker.compose.config-hash=6d3e7068512479f2a91b19aaeef43febbdf6b37b845b1a0432231c9ecd2fe23f,com.docker.compose.depends_on=,com.docker.compose.image=sha256:4d9387a02389204ef9a256cf291a36cfbae91983010e403b4d300202d07eff2a,com.docker.compose.project.working_dir=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability,desktop.docker.io/binds/0/SourceKind=hostFile,desktop.docker.io/ports.scheme=v2,desktop.docker.io/ports/4318/tcp=127.0.0.1:4318,com.docker.compose.service=jaeger,desktop.docker.io/binds/0/Source=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability\\\\jaeger.yaml,desktop.docker.io/binds/0/Target=/etc/jaeger/config.yaml,com.docker.compose.project.config_files=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability\\\\compose.yaml,com.docker.compose.version=5.5.1,com.docker.compose.container-number=1,com.docker.compose.oneoff=False,com.docker.compose.project=pghelm-slice6-observability-proof\",\"LocalVolumes\":\"0\",\"Mounts\":\"/run/desktop/m\u2026\",\"Name\":\"pghelm-slice6-observability-proof-jaeger-1\",\"Names\":\"pghelm-slice6-observability-proof-jaeger-1\",\"Networks\":\"pghelm-slice6-observability-proof_default\",\"Ports\":\"127.0.0.1:4318-\\u003e4318/tcp, 127.0.0.1:16686-\\u003e16686/tcp\",\"Project\":\"pghelm-slice6-observability-proof\",\"Publishers\":[{\"URL\":\"127.0.0.1\",\"TargetPort\":4318,\"PublishedPort\":4318,\"Protocol\":\"tcp\"},{\"URL\":\"127.0.0.1\",\"TargetPort\":16686,\"PublishedPort\":16686,\"Protocol\":\"tcp\"}],\"RunningFor\":\"13 seconds ago\",\"Service\":\"jaeger\",\"Size\":\"0B\",\"State\":\"running\",\"Status\":\"Up 12 seconds\"}\n{\"Command\":\"\\\"/bin/prometheus --c\u2026\\\"\",\"CreatedAt\":\"2026-10-19 16:07:27 -0400 EDT\",\"Engine\":\"\",\"ExitCode\":0,\"Health\":\"\",\"ID\":\"f3fa96b1fd03\",\"Image\":\"prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e\",\"Labels\":\"com.docker.compose.project=pghelm-slice6-observability-proof,desktop.docker.io/binds/0/SourceKind=hostFile,desktop.docker.io/ports/9090/tcp=127.0.0.1:9090,io.prometheus.image.variant=busybox,maintainer=The Prometheus Authors \\u003cprometheus-developers@googlegroups.com\\u003e,com.docker.compose.service=prometheus,com.docker.compose.version=5.5.1,org.opencontainers.image.licenses=Apache License 2.0,org.opencontainers.image.source=https://github.com/prometheus/prometheus,org.opencontainers.image.title=Prometheus,org.opencontainers.image.url=https://github.com/prometheus/prometheus,org.opencontainers.image.vendor=Prometheus,desktop.docker.io/binds/0/Target=/etc/prometheus/prometheus.yml,com.docker.compose.config-hash=9dd93bee3e50c5945ee296b54c5aae48b15906021cd88794d9fc90000aedf119,com.docker.compose.oneoff=False,com.docker.compose.project.working_dir=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability,org.opencontainers.image.authors=The Prometheus Authors,org.opencontainers.image.description=The Prometheus monitoring system and time series database,com.docker.compose.project.config_files=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability\\\\compose.yaml,desktop.docker.io/binds/0/Source=C:\\\\Users\\\\Khang\\\\pw\\\\pghelm-slice6-watchdog\\\\infra\\\\observability\\\\prometheus.yaml,desktop.docker.io/ports.scheme=v2,org.opencontainers.image.documentation=https://prometheus.io/docs,com.docker.compose.container-number=1,com.docker.compose.depends_on=,com.docker.compose.image=sha256:86b17a25c2db1d16a61b16b3c8f336679eb19e26333d03e808da387206e40faa\",\"LocalVolumes\":\"0\",\"Mounts\":\"/run/desktop/m\u2026\",\"Name\":\"pghelm-slice6-observability-proof-prometheus-1\",\"Names\":\"pghelm-slice6-observability-proof-prometheus-1\",\"Networks\":\"pghelm-slice6-observability-proof_default\",\"Ports\":\"127.0.0.1:9090-\\u003e9090/tcp\",\"Project\":\"pghelm-slice6-observability-proof\",\"Publishers\":[{\"URL\":\"127.0.0.1\",\"TargetPort\":9090,\"PublishedPort\":9090,\"Protocol\":\"tcp\"}],\"RunningFor\":\"13 seconds ago\",\"Service\":\"prometheus\",\"Size\":\"0B\",\"State\":\"running\",\"Status\":\"Up 11 seconds\"}\n",
+      "stderr": ""
+    },
+    {
+      "exporter_exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "docker",
+        "compose",
+        "--progress",
+        "plain",
+        "-p",
+        "pghelm-slice6-observability-proof",
+        "-f",
+        "infra/observability/compose.yaml",
+        "down"
+      ],
+      "exit_code": 0,
+      "seconds": 4.73,
+      "stdout": "",
+      "stderr": " Container pghelm-slice6-observability-proof-grafana-1 Stopping \n Container pghelm-slice6-observability-proof-jaeger-1 Stopping \n Container pghelm-slice6-observability-proof-prometheus-1 Stopping \n Container pghelm-slice6-observability-proof-prometheus-1 Stopped \n Container pghelm-slice6-observability-proof-prometheus-1 Removing \n Container pghelm-slice6-observability-proof-prometheus-1 Removed \n Container pghelm-slice6-observability-proof-grafana-1 Stopped \n Container pghelm-slice6-observability-proof-grafana-1 Removing \n Container pghelm-slice6-observability-proof-grafana-1 Removed \n Container pghelm-slice6-observability-proof-jaeger-1 Stopped \n Container pghelm-slice6-observability-proof-jaeger-1 Removing \n Container pghelm-slice6-observability-proof-jaeger-1 Removed \n Network pghelm-slice6-observability-proof_default Removing \n Network pghelm-slice6-observability-proof_default Removed \n"
+    }
+  ]
+}

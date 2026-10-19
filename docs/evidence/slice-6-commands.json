@@ -1,0 +1,403 @@
+{
+  "baseline": "8a45a9a",
+  "full_suite_snapshot": "40426506b983ba187f0d6d096dd6724d8f1c4e72",
+  "environment": {
+    "os": "Windows 11 Home",
+    "cpu": "AMD Ryzen AI 9 HX 370",
+    "logical_processors": 24,
+    "visible_memory_kib": 32629612,
+    "node": "24.21.0",
+    "pnpm": "9.15.9",
+    "docker_engine": "29.7.2"
+  },
+  "notes": [
+    "Full267 run precedes review-driven test-only fixture/stress extensions; no product change after4042650.",
+    "Full regression ran concurrently with isolated agent checks and briefly with the local observability stack; timings are not benchmarks.",
+    "Failed runs are retained. Initial pnpm test outputFile invocation never started Vitest.",
+    "Temporary test containers and observability stack stopped; pre-existing development databases preserved."
+  ],
+  "commands": [
+    {
+      "command": "pnpm exec vitest run tests/unit/worker-group.test.ts",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/unit/worker-group.test.ts"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:01:09.930573+00:00",
+      "exit_code": 1,
+      "seconds": 2.46,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u276f tests/unit/worker-group.test.ts (13 tests | 1 failed) 11ms\n   \u00d7 preserves single-shard defaults and bounds explicit shard concurrency 5ms\n   \u2713 rejects invalid or excessive shard selection  2ms\n   \u2713 rejects invalid or excessive shard selection 0, 0ms\n   \u2713 rejects invalid or excessive shard selection 0,0 0ms\n   \u2713 rejects invalid or excessive shard selection 0,1 0ms\n   \u2713 rejects invalid or excessive shard selection 1.5 0ms\n   \u2713 rejects invalid or excessive shard selection -1 0ms\n   \u2713 rejects invalid or excessive shard selection 4096 0ms\n   \u2713 rejects invalid or excessive shard selection NaN 0ms\n   \u2713 rejects invalid concurrency 0 0ms\n   \u2713 rejects invalid concurrency 65 0ms\n   \u2713 rejects invalid concurrency Infinity 0ms\n   \u2713 rejects invalid concurrency 1.1 0ms\n\n Test Files  1 failed (1)\n      Tests  1 failed | 12 passed (13)\n   Start at  16:01:09\n   Duration  656ms (transform 82ms, setup 0ms, import 304ms, tests 11ms, environment 0ms)\n\n",
+      "stderr": "\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af\n\n FAIL  tests/unit/worker-group.test.ts > preserves single-shard defaults and bounds explicit shard concurrency\nTypeError: (0 , __vite_ssr_import_1__.readWorkerGroup) is not a function\n \u276f tests/unit/worker-group.test.ts:6:10\n      4| const env = { WORKER_DATABASE_URL: 'postgres://worker:synthetic@localh\u2026\n      5| it('preserves single-shard defaults and bounds explicit shard concurre\u2026\n      6|   expect(readWorkerGroup('0', env)).toMatchObject({ concurrency: 1, wo\u2026\n       |          ^\n      7|   expect(readWorkerGroup('0,2', { ...env, WORKER_CONCURRENCY: '2' }).w\u2026\n      8| });\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[1/1]\u23af\n\n"
+    },
+    {
+      "command": "pnpm exec vitest run tests/unit/worker-group.test.ts",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/unit/worker-group.test.ts"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:01:27.291204+00:00",
+      "exit_code": 0,
+      "seconds": 2.087,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u2713 tests/unit/worker-group.test.ts (13 tests) 19ms\n\n Test Files  1 passed (1)\n      Tests  13 passed (13)\n   Start at  16:01:26\n   Duration  527ms (transform 65ms, setup 0ms, import 225ms, tests 19ms, environment 0ms)\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm exec vitest run tests/integration/observability-runtime.test.ts",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/observability-runtime.test.ts"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:02:29.473033+00:00",
+      "exit_code": 1,
+      "seconds": 4.801,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u276f tests/integration/observability-runtime.test.ts (0 test)\n\n Test Files  1 failed (1)\n      Tests  no tests\n   Start at  16:02:26\n   Duration  2.78s (transform 283ms, setup 0ms, import 0ms, tests 0ms, environment 1ms)\n\n",
+      "stderr": "\n\u23af\u23af\u23af\u23af\u23af\u23af Failed Suites 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af\n\n FAIL  tests/integration/observability-runtime.test.ts [ tests/integration/observability-runtime.test.ts ]\nError: Cannot find module '../../src/telemetry.js' imported from 'C:/Users/Khang/pw/pghelm-slice6-build/tests/integration/observability-runtime.test.ts'\n \u276f tests/integration/observability-runtime.test.ts:12:1\n     10| import { dispatchOnce, provisionSource, publishDemo } from '../../src/\u2026\n     11| import { runExecutionGroup } from '../../src/execution.js';\n     12| import { createTelemetry } from '../../src/telemetry.js';\n       | ^\n     13| \n     14| let container: StartedPostgreSqlContainer | undefined;\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[1/1]\u23af\n\n"
+    },
+    {
+      "command": "pnpm exec vitest run tests/integration/observability-runtime.test.ts",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/observability-runtime.test.ts"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:04:07.932372+00:00",
+      "exit_code": 0,
+      "seconds": 25.144,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u2713 tests/integration/observability-runtime.test.ts (3 tests) 12442ms\n   \u2713 bounds two simultaneous handlers and shares valid traces through durable dispatch and completion  1075ms\n\n Test Files  1 passed (1)\n      Tests  3 passed (3)\n   Start at  16:03:47\n   Duration  19.92s (transform 530ms, setup 0ms, import 6.31s, tests 12.44s, environment 0ms)\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm typecheck",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:04:29.888610+00:00",
+      "exit_code": 2,
+      "seconds": 5.468,
+      "stdout": "\n> pghelm@0.1.0 typecheck C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> tsc --noEmit\n\nsrc/execution.ts(43,13): error TS2339: Property 'status' does not exist on type 'Lease'.\n\u2009ELIFECYCLE\u2009 Command failed with exit code 2.\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm typecheck",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:05:42.209511+00:00",
+      "exit_code": 2,
+      "seconds": 5.74,
+      "stdout": "\n> pghelm@0.1.0 typecheck C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> tsc --noEmit\n\nsrc/cli.ts(19,43): error TS2379: Argument of type '{ traceEndpoint: string | undefined; sampleRatio: number; }' is not assignable to parameter of type '{ traceEndpoint?: string; spanExporter?: SpanExporter; sampleRatio?: number; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.\n  Types of property 'traceEndpoint' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.\n\u2009ELIFECYCLE\u2009 Command failed with exit code 2.\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm lint",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "lint"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:05:50.709523+00:00",
+      "exit_code": 0,
+      "seconds": 8.283,
+      "stdout": "\n> pghelm@0.1.0 lint C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> eslint .\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm typecheck",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:06:45.408115+00:00",
+      "exit_code": 0,
+      "seconds": 4.291,
+      "stdout": "\n> pghelm@0.1.0 typecheck C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> tsc --noEmit\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm build",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "build"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:06:48.582973+00:00",
+      "exit_code": 0,
+      "seconds": 2.996,
+      "stdout": "\n> pghelm@0.1.0 build C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> tsc -p tsconfig.build.json\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm exec vitest run tests/integration/observability-runtime.test.ts tests/integration/execution.test.ts tests/integration/execution-cli.test.ts tests/integration/watchdog.test.ts --reporter=default --reporter=json --outputFile=test-results/slice-6-runtime.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/observability-runtime.test.ts",
+        "tests/integration/execution.test.ts",
+        "tests/integration/execution-cli.test.ts",
+        "tests/integration/watchdog.test.ts",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=test-results/slice-6-runtime.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:09:13.992767+00:00",
+      "exit_code": 0,
+      "seconds": 145.272,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u2713 tests/integration/execution.test.ts (31 tests) 77746ms\n   \u2713 retries an actual handler exception before success with one invocation at a time  1161ms\n   \u2713 bounds exception handler failures and unblocks the next job  3321ms\n   \u2713 bounds unknown handler failures and unblocks the next job  3305ms\n   \u2713 runs independent shards in parallel and renews ownership throughout a slow handler  2005ms\n   \u2713 cancels on a real heartbeat lock timeout without recording a handler failure  1297ms\n   \u2713 regression: handles success when finalization crosses heartbeat deadlines  3921ms\n   \u2713 regression: handles failure when finalization crosses heartbeat deadlines  3932ms\n   \u2713 regression: handles shutdown when finalization crosses heartbeat deadlines  3885ms\n   \u2713 regression: handles backend death when finalization crosses heartbeat deadlines  1828ms\n   \u2713 preserves one epoch across a sustained fast-handler backlog for at least five lease lifetimes  22465ms\n   \u2713 regression: success finalization stops after an earlier heartbeat fails  1194ms\n   \u2713 regression: failure finalization stops after an earlier heartbeat fails  1222ms\n   \u2713 records cooperative handler timeouts and eventually exhausts the retry budget  3354ms\n   \u2713 bounds shutdown for an uncooperative handler and leaves its intent for expiry recovery  1098ms\n   \u2713 reconciles a real lost failure COMMIT reply without duplicating authorized attempts  1184ms\n   \u2713 stops on an uncooperative handler timeout without accepting a failure or launching another attempt  1162ms\n   \u2713 recovers killed processes 'before effect' using stable idempotency  1646ms\n   \u2713 recovers killed processes 'after effect' using stable idempotency  1655ms\n   \u2713 recovers killed processes 'repeated before/after effects' using stable idempotency  2752ms\n   \u2713 terminalizes three crashed starts without a fourth handler invocation and processes the next job  3828ms\n \u2713 tests/integration/watchdog.test.ts (15 tests) 39026ms\n   \u2713 skips a locked shard, bounds pages, and revisits it after cursor wrap  1601ms\n   \u2713 does not scan or mutate on an already-canceled page  336ms\n   \u2713 reports exhausted heads and due retries without executing or terminalizing them  2159ms\n   \u2713 two actual watchdog processes recover one expired attempt once without any executor  2246ms\n   \u2713 rejects missing expiry grant before recovery  1668ms\n   \u2713 rejects missing read before recovery  2165ms\n   \u2713 rejects payload column before recovery  1514ms\n   \u2713 rejects worker function before recovery  1364ms\n   \u2713 rejects admin before recovery  1230ms\n   \u2713 retains the last processed cursor when canceled between shard transactions  748ms\n   \u2713 rescans a partially committed page after losing a later COMMIT response  1701ms\n   \u2713 recovers a killed worker 'before' effect, watchdog first=false, and records database timing  3433ms\n   \u2713 recovers a killed worker 'after' effect, watchdog first=false, and records database timing  3908ms\n   \u2713 recovers a killed worker 'before' effect, watchdog first=false, and records database timing  3362ms\n   \u2713 recovers a killed worker 'after' effect, watchdog first=true, and records database timing  3862ms\n \u2713 tests/integration/observability-runtime.test.ts (3 tests) 6484ms\n   \u2713 bounds two simultaneous handlers and shares valid traces through durable dispatch and completion  1072ms\n \u2713 tests/integration/execution-cli.test.ts (1 test) 12697ms\n   \u2713 runs publish -> tick -> dispatch -> restricted worker -> terminal through the real CLI  5701ms\n\n Test Files  4 passed (4)\n      Tests  50 passed (50)\n   Start at  16:06:50\n   Duration  143.75s (transform 471ms, setup 0ms, import 6.24s, tests 135.95s, environment 1ms)\n\nJSON report written to C:/Users/Khang/pw/pghelm-slice6-build/test-results/slice-6-runtime.json\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm exec vitest run tests/integration/observability-runtime.test.ts tests/integration/monitor.test.ts tests/unit/telemetry.test.ts --reporter=default --reporter=json --outputFile=test-results/slice-6-observability.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/observability-runtime.test.ts",
+        "tests/integration/monitor.test.ts",
+        "tests/unit/telemetry.test.ts",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=test-results/slice-6-observability.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:11:27.084433+00:00",
+      "exit_code": 1,
+      "seconds": 40.359,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u2713 tests/unit/telemetry.test.ts (11 tests) 1685ms\n     \u2713 contains exporter failures without leaking their messages or waiting for hung shutdown  1518ms\n \u2713 tests/integration/monitor.test.ts (4 tests) 14583ms\n   \u2713 serves cached metrics from the actual monitor CLI through blocked collection, failure, recovery and shutdown  4240ms\n   \u2713 rejects administrator configuration in the actual monitor CLI  1002ms\n   \u2713 rejects missing dedicated URL configuration in the actual monitor CLI  829ms\n \u276f tests/integration/observability-runtime.test.ts (6 tests | 1 failed) 17414ms\n   \u2713 bounds two simultaneous handlers and shares valid traces through durable dispatch and completion  1056ms\n   \u2713 rejects excess or duplicate workers before acquiring any shard 8ms\n   \u2713 cancels and drains sibling workers when a shard cannot be acquired 55ms\n   \u2713 counts one ticker call independently of its three maintenance calls 15ms\n   \u2713 producer writes a valid trace context into the durable envelope 71ms\n   \u00d7 completes real jobs while its trace exporter fails 11182ms\n\n Test Files  1 failed | 2 passed (3)\n      Tests  1 failed | 20 passed (21)\n   Start at  16:10:48\n   Duration  38.66s (transform 400ms, setup 0ms, import 4.01s, tests 33.68s, environment 1ms)\n\nJSON report written to C:/Users/Khang/pw/pghelm-slice6-build/test-results/slice-6-observability.json\n",
+      "stderr": "\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af\n\n FAIL  tests/integration/observability-runtime.test.ts > completes real jobs while its trace exporter fails\nError: Observation deadline\n \u276f until tests/integration/observability-runtime.test.ts:33:9\n     31| async function until(check: () => Promise<boolean>) {\n     32|   for (let n = 0; n < 400; n++) { if (await check()) return; await del\u2026\n     33|   throw new Error('Observation deadline');\n       |         ^\n     34| }\n     35| function config(shardId: number) {\n \u276f tests/integration/observability-runtime.test.ts:135:5\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[1/1]\u23af\n\n"
+    },
+    {
+      "command": "pnpm exec vitest run tests/integration/observability-runtime.test.ts",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/observability-runtime.test.ts"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:12:40.460682+00:00",
+      "exit_code": 0,
+      "seconds": 12.694,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u2713 tests/integration/observability-runtime.test.ts (6 tests) 8933ms\n   \u2713 bounds two simultaneous handlers and shares valid traces through durable dispatch and completion  1061ms\n   \u2713 completes real jobs while its trace exporter fails  2278ms\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)\n   Start at  16:12:29\n   Duration  11.07s (transform 238ms, setup 0ms, import 1.79s, tests 8.93s, environment 0ms)\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm typecheck",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:12:44.935741+00:00",
+      "exit_code": 0,
+      "seconds": 4.26,
+      "stdout": "\n> pghelm@0.1.0 typecheck C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> tsc --noEmit\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm lint",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "lint"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:12:49.618364+00:00",
+      "exit_code": 0,
+      "seconds": 4.51,
+      "stdout": "\n> pghelm@0.1.0 lint C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> eslint .\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm build",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "build"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:12:53.831680+00:00",
+      "exit_code": 0,
+      "seconds": 3.939,
+      "stdout": "\n> pghelm@0.1.0 build C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> tsc -p tsconfig.build.json\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm exec docker compose -f infra/observability/compose.yaml up -d",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "docker",
+        "compose",
+        "-f",
+        "infra/observability/compose.yaml",
+        "up",
+        "-d"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:12:51.385174+00:00",
+      "exit_code": 0,
+      "seconds": 3.234,
+      "stdout": "",
+      "stderr": " Network pghelm-observability_default Creating \n Network pghelm-observability_default Creating \n Network pghelm-observability_default Created \n Network pghelm-observability_default Created \n Container pghelm-observability-prometheus-1 Creating \n Container pghelm-observability-jaeger-1 Creating \n Container pghelm-observability-grafana-1 Creating \n Container pghelm-observability-grafana-1 Created \n Container pghelm-observability-jaeger-1 Created \n Container pghelm-observability-prometheus-1 Created \n Container pghelm-observability-grafana-1 Starting \n Container pghelm-observability-jaeger-1 Starting \n Container pghelm-observability-prometheus-1 Starting \n Container pghelm-observability-grafana-1 Started \n Container pghelm-observability-jaeger-1 Started \n Container pghelm-observability-prometheus-1 Started \n"
+    },
+    {
+      "command": "pnpm exec node infra/observability/smoke.mjs",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "node",
+        "infra/observability/smoke.mjs"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:13:31.935117+00:00",
+      "exit_code": 0,
+      "seconds": 13.772,
+      "stdout": "{\"kind\":\"observability-smoke\",\"postgresImage\":\"postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826\",\"node\":\"v24.21.0\",\"publishedJobs\":6,\"terminalOutcomes\":[{\"kind\":\"success\",\"n\":6}],\"configuredWorkerConcurrency\":2,\"workerPoolConnections\":2,\"monitorPoolConnections\":1,\"metrics\":{\"dispatched\":[{\"metric\":{},\"value\":[1792440808.964,\"6\"]}],\"completed\":[{\"metric\":{},\"value\":[1792440811.189,\"6\"]}],\"durableSuccess\":[{\"metric\":{\"__name__\":\"pghelm_terminal_jobs\",\"instance\":\"host.docker.internal:9468\",\"job\":\"pghelm\",\"outcome\":\"success\",\"process_role\":\"monitor\"},\"value\":[1792440811.195,\"6\"]}],\"pending\":[{\"metric\":{\"__name__\":\"pghelm_pending_jobs\",\"instance\":\"host.docker.internal:9468\",\"job\":\"pghelm\",\"process_role\":\"monitor\"},\"value\":[1792440811.2,\"0\"]}],\"handlerSamples\":[{\"metric\":{\"__name__\":\"pghelm_duration_seconds_count\",\"instance\":\"host.docker.internal:9465\",\"job\":\"pghelm\",\"process_role\":\"worker\",\"role\":\"worker\",\"stage\":\"handler\"},\"value\":[1792440811.205,\"6\"]}],\"monitorHealthy\":[{\"metric\":{\"__name__\":\"pghelm_monitor_collection_success\",\"instance\":\"host.docker.internal:9468\",\"job\":\"pghelm\",\"process_role\":\"monitor\"},\"value\":[1792440811.21,\"1\"]}]},\"traceId\":\"fa2cdec1af3eab279e226196f82f6192\",\"tracedJobId\":\"87c3d21c-db96-4379-a014-93beded841c1\",\"exportedSpanNames\":[\"producer.enqueue\",\"dispatcher.stage_ack\",\"worker.handler\",\"worker.complete\",\"worker.attempt\"],\"handlerFixtureDelayMs\":250,\"dashboardPanels\":18,\"grafanaDatasource\":\"OK\",\"benchmark\":false}\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm exec docker compose -f infra/observability/compose.yaml down",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "docker",
+        "compose",
+        "-f",
+        "infra/observability/compose.yaml",
+        "down"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:17:23.046839+00:00",
+      "exit_code": 0,
+      "seconds": 3.5,
+      "stdout": "",
+      "stderr": " Container pghelm-observability-prometheus-1 Stopping \n Container pghelm-observability-jaeger-1 Stopping \n Container pghelm-observability-grafana-1 Stopping \n Container pghelm-observability-jaeger-1 Stopped \n Container pghelm-observability-jaeger-1 Removing \n Container pghelm-observability-jaeger-1 Removed \n Container pghelm-observability-prometheus-1 Stopped \n Container pghelm-observability-prometheus-1 Removing \n Container pghelm-observability-prometheus-1 Removed \n Container pghelm-observability-grafana-1 Stopped \n Container pghelm-observability-grafana-1 Removing \n Container pghelm-observability-grafana-1 Removed \n Network pghelm-observability_default Removing \n Network pghelm-observability_default Removed \n"
+    },
+    {
+      "command": "pnpm test --reporter=default --reporter=json --outputFile=test-results/slice-6-full.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "test",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=test-results/slice-6-full.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:15:01.318436+00:00",
+      "exit_code": 1,
+      "seconds": 0.812,
+      "stdout": "",
+      "stderr": "\u2009ERROR\u2009 Unknown option: 'outputFile'\nFor help, run: pnpm help test\n"
+    },
+    {
+      "command": "pnpm exec vitest run --reporter=default --reporter=json --outputFile=test-results/slice-6-full.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=test-results/slice-6-full.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:22:27.901142+00:00",
+      "exit_code": 0,
+      "seconds": 439.889,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u2713 tests/integration/execution.test.ts (31 tests) 78675ms\n   \u2713 retries an actual handler exception before success with one invocation at a time  1213ms\n   \u2713 bounds exception handler failures and unblocks the next job  3303ms\n   \u2713 bounds unknown handler failures and unblocks the next job  3325ms\n   \u2713 runs independent shards in parallel and renews ownership throughout a slow handler  2032ms\n   \u2713 keeps two execution workers on one shard to one active handler and one accepted terminal  351ms\n   \u2713 cancels on a real heartbeat lock timeout without recording a handler failure  1303ms\n   \u2713 regression: handles success when finalization crosses heartbeat deadlines  3928ms\n   \u2713 regression: handles failure when finalization crosses heartbeat deadlines  3947ms\n   \u2713 regression: handles shutdown when finalization crosses heartbeat deadlines  3894ms\n   \u2713 regression: handles backend death when finalization crosses heartbeat deadlines  1830ms\n   \u2713 preserves one epoch across a sustained fast-handler backlog for at least five lease lifetimes  21686ms\n   \u2713 regression: success finalization stops after an earlier heartbeat fails  1189ms\n   \u2713 regression: failure finalization stops after an earlier heartbeat fails  1208ms\n   \u2713 records cooperative handler timeouts and eventually exhausts the retry budget  3332ms\n   \u2713 bounds shutdown for an uncooperative handler and leaves its intent for expiry recovery  1088ms\n   \u2713 shutdown-drain: preserves a handler success settled after cancellation  303ms\n   \u2713 reconciles a real lost failure COMMIT reply without duplicating authorized attempts  1207ms\n   \u2713 stops on an uncooperative handler timeout without accepting a failure or launching another attempt  1159ms\n   \u2713 recovers killed processes 'before effect' using stable idempotency  1692ms\n   \u2713 recovers killed processes 'after effect' using stable idempotency  1622ms\n   \u2713 recovers killed processes 'repeated before/after effects' using stable idempotency  2664ms\n   \u2713 terminalizes three crashed starts without a fourth handler invocation and processes the next job  3763ms\n \u2713 tests/integration/leases.test.ts (25 tests) 13632ms\n     \u2713 takes over an expired active head, fences every stale mutation and accepts one replacement completion  553ms\n     \u2713 serializes competing starts, preserves tokens and advances only completed ingestion heads  334ms\n     \u2713 renew_lease checks database time after a demonstrated row-lock wait  1306ms\n     \u2713 start_attempt checks database time after a demonstrated row-lock wait  1320ms\n     \u2713 complete_attempt checks database time after a demonstrated row-lock wait  1302ms\n     \u2713 rejects an old completion waiting behind an uncommitted takeover, then completes the recovered head  461ms\n     \u2713 allows a valid locked completion to commit after expiry while preventing intervening takeover  624ms\n     \u2713 rejects invalid inputs; preserves bigint epochs and rolls back overflow  359ms\n \u2713 tests/integration/watchdog-sql.test.ts (24 tests) 19990ms\n   \u2713 revokes an expired active shard atomically while preserving its durable head and budget  344ms\n   \u2713 provisions a restricted watchdog without PgQue execution or job payload access, even with PUBLIC language usage revoked  563ms\n   \u2713 arbitrates two restricted watchdogs on the same expired attempt and makes replay a no-op  365ms\n   \u2713 skips a busy shard and recovers another in the same connection, then revisits the first  413ms\n   \u2713 uses fresh database time even when the transaction started before lease expiry  306ms\n   \u2713 lets completion serialize before expiry without abandoning its accepted outcome  903ms\n   \u2713 lets failure serialize before expiry without abandoning its accepted outcome  911ms\n   \u2713 fences completion queued behind committed watchdog expiry  327ms\n   \u2713 fences failure queued behind committed watchdog expiry  339ms\n   \u2713 arbitrates direct worker takeover versus watchdog expiry (watchdog first=false)  321ms\n   \u2713 arbitrates direct worker takeover versus watchdog expiry (watchdog first=true)  330ms\n   \u2713 rolls back abandonment, ownership and audit together (backend terminated=false)  306ms\n   \u2713 rolls back abandonment, ownership and audit together (backend terminated=true)  311ms\n   \u2713 survives a lost successful COMMIT reply without duplicate revocation or abandonment  348ms\n   \u2713 preserves a retry deadline and head across revocation without prematurely running the next job  1123ms\n   \u2713 preserves three abandoned starts for worker terminalization without inventing a fourth attempt  905ms\n   \u2713 rejects invalid input and unsupported isolation before changing any shard  315ms\n   \u2713 fails epoch overflow atomically instead of accepting an unfenced recovery  313ms\n   \u2713 fails closed on inconsistent immutable history instead of silently hiding duplicate abandonment  329ms\n   \u2713 upgrades populated Slice 4 success, failure and abandoned history without rewriting records or checksums  4077ms\n \u2713 tests/integration/pgque.test.ts (17 tests) 8733ms\n     \u2713 S1-09 rotation preserves lagging work, skips NOWAIT conflicts, bounds lock waits, and commits step 2 separately  1154ms\n \u2713 tests/integration/execution-sql.test.ts (13 tests) 21782ms\n   \u2713 retries the same head after exactly one second, succeeds and preserves the original failure replay  1191ms\n   \u2713 bounds handler failures to three starts with exponential delay and advances a poison head only after terminal failure  3263ms\n   \u2713 counts repeated crashes and terminalizes the third abandoned start without rewriting its outcome  1036ms\n   \u2713 fences wrong-owner, wrong-epoch and expired failure writes, including expiry during a proven lock wait  942ms\n   \u2713 rolls back failure and terminal state before COMMIT (exhausted=true), including backend death  3270ms\n   \u2713 reconciles a lost successful failure COMMIT reply without another outcome (exhausted=true)  3238ms\n   \u2713 rolls back crash exhaustion, then survives its lost COMMIT reply without creating a fourth attempt  839ms\n   \u2713 upgrades existing success and abandoned history without rewriting records, then enforces the retry cap  1196ms\n \u2713 tests/integration/watchdog.test.ts (15 tests) 36257ms\n   \u2713 skips a locked shard, bounds pages, and revisits it after cursor wrap  1440ms\n   \u2713 does not scan or mutate on an already-canceled page  315ms\n   \u2713 reports exhausted heads and due retries without executing or terminalizing them  2112ms\n   \u2713 two actual watchdog processes recover one expired attempt once without any executor  2256ms\n   \u2713 rejects missing expiry grant before recovery  1533ms\n   \u2713 rejects missing read before recovery  1421ms\n   \u2713 rejects payload column before recovery  1271ms\n   \u2713 rejects worker function before recovery  1288ms\n   \u2713 rejects admin before recovery  1195ms\n   \u2713 retains the last processed cursor when canceled between shard transactions  732ms\n   \u2713 rescans a partially committed page after losing a later COMMIT response  1782ms\n   \u2713 recovers a killed worker 'before' effect, watchdog first=false, and records database timing  3184ms\n   \u2713 recovers a killed worker 'after' effect, watchdog first=false, and records database timing  3172ms\n   \u2713 recovers a killed worker 'before' effect, watchdog first=false, and records database timing  3128ms\n   \u2713 recovers a killed worker 'after' effect, watchdog first=true, and records database timing  4064ms\n \u2713 tests/integration/dispatcher.test.ts (12 tests) 28137ms\n   \u2713 runs compiled CLI provisioning, publication, tick, restart, safe logs and graceful process-role shutdown  18132ms\n   \u2713 durably quarantines malformed, null, unsupported, oversized, deep, and non-jsonb inputs in a mixed batch  407ms\n   \u2713 rejects changed shard configuration, consumer recreation, duplicate bindings and queue incarnation reuse  329ms\n \u2713 tests/integration/dispatcher-chaos.test.ts (16 tests) 25896ms\n     \u2713 halts repeated same-window backend termination after three actual database failures  3419ms\n     \u2713 halts repeated same-window transaction timeout after three actual database failures  1812ms\n     \u2713 halts repeated same-window temporary file limit after three actual database failures  358ms\n     \u2713 backs off repeated before-window backend failures, then resumes without spending the poison budget  7282ms\n     \u2713 treats binding-query backend loss before window as an availability fault  1253ms\n     \u2713 treats binding-query backend loss after window as an availability fault  3269ms\n     \u2713 preserves the same-window failure budget across a busy poll and a before-window connection failure  1403ms\nstdout | tests/integration/dispatcher-bounds.test.ts > characterizes 'small-1000' under the 10s ceiling and samples validation XIDs\nS2_MAX_BATCH {\"payloadKind\":\"small-1000\",\"outcome\":\"committed\",\"inputEvents\":1000,\"bytesPerPayload\":320,\"elapsedMs\":8671,\"allocationMs\":8,\"receiveMs\":20,\"receivedRows\":1000,\"stagingMs\":8601,\"rssBefore\":120020992,\"sampledPeakRss\":142151680,\"validations\":1000,\"samples\":[{\"event\":1,\"xidLocks\":1},{\"event\":16,\"xidLocks\":1},{\"event\":32,\"xidLocks\":1},{\"event\":64,\"xidLocks\":1},{\"event\":65,\"xidLocks\":1},{\"event\":128,\"xidLocks\":1},{\"event\":500,\"xidLocks\":1},{\"event\":1000,\"xidLocks\":1}],\"subtransBefore\":{\"blks_hit\":1,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransAfter\":{\"blks_hit\":1,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransDelta\":{\"blks_hit\":0,\"blks_read\":0,\"blks_written\":0,\"blks_zeroed\":0,\"flushes\":0,\"truncates\":0},\"queryErrors\":[],\"serverTimeoutObserved\":false}\n\nstdout | tests/integration/dispatcher-bounds.test.ts > characterizes 'default-small' under the 10s ceiling and samples validation XIDs\nS2_MAX_BATCH {\"payloadKind\":\"default-small\",\"outcome\":\"committed\",\"inputEvents\":500,\"bytesPerPayload\":320,\"elapsedMs\":5290,\"allocationMs\":9,\"receiveMs\":18,\"receivedRows\":500,\"stagingMs\":5227,\"rssBefore\":94924800,\"sampledPeakRss\":101277696,\"validations\":500,\"samples\":[{\"event\":1,\"xidLocks\":1},{\"event\":16,\"xidLocks\":1},{\"event\":32,\"xidLocks\":1},{\"event\":64,\"xidLocks\":1},{\"event\":65,\"xidLocks\":1},{\"event\":128,\"xidLocks\":1},{\"event\":500,\"xidLocks\":1}],\"subtransBefore\":{\"blks_hit\":2,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransAfter\":{\"blks_hit\":2,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransDelta\":{\"blks_hit\":0,\"blks_read\":0,\"blks_written\":0,\"blks_zeroed\":0,\"flushes\":0,\"truncates\":0},\"queryErrors\":[],\"serverTimeoutObserved\":false}\n\nstdout | tests/integration/dispatcher-bounds.test.ts > characterizes 'default-4k' under the 10s ceiling and samples validation XIDs\nS2_MAX_BATCH {\"payloadKind\":\"default-4k\",\"outcome\":\"committed\",\"inputEvents\":500,\"bytesPerPayload\":4096,\"elapsedMs\":5047,\"allocationMs\":6,\"receiveMs\":51,\"receivedRows\":500,\"stagingMs\":4957,\"rssBefore\":101339136,\"sampledPeakRss\":113639424,\"validations\":500,\"samples\":[{\"event\":1,\"xidLocks\":1},{\"event\":16,\"xidLocks\":1},{\"event\":32,\"xidLocks\":1},{\"event\":64,\"xidLocks\":1},{\"event\":65,\"xidLocks\":1},{\"event\":128,\"xidLocks\":1},{\"event\":500,\"xidLocks\":1}],\"subtransBefore\":{\"blks_hit\":3,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransAfter\":{\"blks_hit\":3,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransDelta\":{\"blks_hit\":0,\"blks_read\":0,\"blks_written\":0,\"blks_zeroed\":0,\"flushes\":0,\"truncates\":0},\"queryErrors\":[],\"serverTimeoutObserved\":false}\n\nstdout | tests/integration/dispatcher-bounds.test.ts > characterizes 'compressible' under the 10s ceiling and samples validation XIDs\nS2_MAX_BATCH {\"payloadKind\":\"compressible\",\"outcome\":\"server_verified_transaction_timeout_atomic_rollback_25P04\",\"inputEvents\":1000,\"bytesPerPayload\":65536,\"elapsedMs\":10027,\"allocationMs\":7,\"receiveMs\":422,\"receivedRows\":1000,\"stagingMs\":9571,\"rssBefore\":111546368,\"sampledPeakRss\":237850624,\"validations\":61,\"samples\":[{\"event\":1,\"xidLocks\":1},{\"event\":16,\"xidLocks\":1},{\"event\":32,\"xidLocks\":1}],\"subtransBefore\":{\"blks_hit\":4,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransAfter\":{\"blks_hit\":4,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransDelta\":{\"blks_hit\":0,\"blks_read\":0,\"blks_written\":0,\"blks_zeroed\":0,\"flushes\":0,\"truncates\":0},\"queryErrors\":[{\"code\":\"25P04\",\"message\":\"error: terminating connection due to transaction timeout\"},{\"code\":null,\"message\":\"Error: Connection terminated unexpectedly\"}],\"serverTimeoutObserved\":true}\n\nstdout | tests/integration/dispatcher-bounds.test.ts > characterizes 'incompressible' under the 10s ceiling and samples validation XIDs\nS2_MAX_BATCH {\"payloadKind\":\"incompressible\",\"outcome\":\"server_verified_transaction_timeout_atomic_rollback_25P04\",\"inputEvents\":1000,\"bytesPerPayload\":65536,\"elapsedMs\":10039,\"allocationMs\":7,\"receiveMs\":430,\"receivedRows\":1000,\"stagingMs\":9553,\"rssBefore\":238317568,\"sampledPeakRss\":378613760,\"validations\":61,\"samples\":[{\"event\":1,\"xidLocks\":1},{\"event\":16,\"xidLocks\":1},{\"event\":32,\"xidLocks\":1}],\"subtransBefore\":{\"blks_hit\":5,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransAfter\":{\"blks_hit\":5,\"blks_read\":0,\"blks_written\":4,\"blks_zeroed\":6,\"flushes\":7,\"truncates\":7},\"subtransDelta\":{\"blks_hit\":0,\"blks_read\":0,\"blks_written\":0,\"blks_zeroed\":0,\"flushes\":0,\"truncates\":0},\"queryErrors\":[{\"code\":\"25P04\",\"message\":\"error: terminating connection due to transaction timeout\"},{\"code\":null,\"message\":\"Error: Connection terminated unexpectedly\"}],\"serverTimeoutObserved\":true}\n\n \u2713 tests/integration/dispatcher-bounds.test.ts (9 tests) 50945ms\n   \u2713 characterizes 'small-1000' under the 10s ceiling and samples validation XIDs  8879ms\n   \u2713 characterizes 'default-small' under the 10s ceiling and samples validation XIDs  5513ms\n   \u2713 characterizes 'default-4k' under the 10s ceiling and samples validation XIDs  5400ms\n   \u2713 characterizes 'compressible' under the 10s ceiling and samples validation XIDs  10997ms\n   \u2713 characterizes 'incompressible' under the 10s ceiling and samples validation XIDs  14157ms\n   \u2713 uses CACHE 1 NO CYCLE across alternating connections, rollback gaps, and reconnects  425ms\n \u2713 tests/integration/migrations.test.ts (12 tests) 10523ms\n     \u2713 upgrades a committed Slice 2 inbox through the real ledger without changing jobs, receipts or cursor  565ms\n     \u2713 installs PgQue on PostgreSQL 17 and reruns without replacing the migration ledger  342ms\n     \u2713 serializes competing migration transactions before inspecting or changing the ledger  1382ms\n     \u2713 handles backend transaction timeout between statements and replaces the dead connection  420ms\n     \u2713 enforces configured statement and lock timeouts and releases connections after cancellation  1323ms\n \u2713 tests/integration/database-metrics.test.ts (10 tests) 10100ms\n   \u2713 counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms  3482ms\n   \u2713 bounds a blocked scrape and returns its only connection for the next successful scrape  1088ms\n \u2713 tests/integration/worker.test.ts (7 tests) 16942ms\n   \u2713 runs a restricted CLI without DATABASE_URL, renews, and drains through the Node signal handler  1317ms\n   \u2713 keeps a second process waiting, then takes over after the first process is killed and its lease expires  3670ms\n   \u2713 rejects missing worker credentials and admin credentials before acquiring a shard  2199ms\n   \u2713 refuses a worker login that acquires inbox INSERT privileges  1108ms\n   \u2713 rejects column-level ownership writes in both preflight and the actual CLI  1190ms\n \u2713 tests/integration/monitor.test.ts (4 tests) 13341ms\n   \u2713 serves cached metrics from the actual monitor CLI through blocked collection, failure, recovery and shutdown  4187ms\n   \u2713 rejects administrator configuration in the actual monitor CLI  913ms\n   \u2713 rejects missing dedicated URL configuration in the actual monitor CLI  785ms\n \u2713 tests/integration/observability-runtime.test.ts (6 tests) 8431ms\n   \u2713 bounds two simultaneous handlers and shares valid traces through durable dispatch and completion  1064ms\n   \u2713 completes real jobs while its trace exporter fails  2265ms\n{\"level\":40,\"time\":1792441288811,\"pid\":32700,\"hostname\":\"Daniel\",\"queues\":[{\"queue_name\":\"scheduler_rotation\"}],\"msg\":\"Rotation remains overdue; inspect consumer lag and locks\"}\n{\"level\":40,\"time\":1792441288829,\"pid\":32700,\"hostname\":\"Daniel\",\"queues\":[{\"queue_name\":\"scheduler_rotation\"}],\"msg\":\"Rotation remains overdue; inspect consumer lag and locks\"}\n \u2713 tests/integration/lifecycle.test.ts (8 tests) 10156ms\n   \u2713 CLI migrate never recreates a missing existing consumer  1826ms\n   \u2713 refuses to acknowledge non-smoke events on the synthetic demo subscription  534ms\nstdout | tests/integration/dispatcher-timeout.test.ts > 'shortens an already-active 60s timer \u2026' and rolls back staged work before a fresh retry\nS2_SESSION_TIMEOUT {\"initialMs\":60000,\"preGuardDelaySeconds\":0,\"delaySeconds\":12,\"elapsedMs\":10019,\"staged\":true,\"failure\":{\"stage\":\"stage\",\"window\":\"e39774c3-51fa-4471-a193-f98edd33c3f6/1/1/1/2\",\"sqlstate\":\"25P04\",\"availability\":false,\"fingerprint\":\"234eb2d728ffe35cc2f71f17\",\"fatal\":false,\"reason\":\"unclassified\"},\"backendErrors\":[\"Connection terminated unexpectedly\"],\"durableCounts\":[{\"jobs\":1,\"receipts\":1}]}\n\nstdout | tests/integration/dispatcher-timeout.test.ts > 'preserves the original deadline of an\u2026' and rolls back staged work before a fresh retry\nS2_SESSION_TIMEOUT {\"initialMs\":500,\"preGuardDelaySeconds\":0.3,\"delaySeconds\":0.3,\"elapsedMs\":509,\"staged\":true,\"failure\":{\"stage\":\"stage\",\"window\":\"8ccb385d-f45b-4e00-996d-29930f351c52/2/2/1/2\",\"sqlstate\":\"25P04\",\"availability\":false,\"fingerprint\":\"75476f95464c3bae827a712f\",\"fatal\":false,\"reason\":\"unclassified\"},\"backendErrors\":[\"Connection terminated unexpectedly\"],\"durableCounts\":[{\"jobs\":1,\"receipts\":1}]}\n\n \u2713 tests/integration/dispatcher-timeout.test.ts (3 tests) 15707ms\n   \u2713 'shortens an already-active 60s timer \u2026' and rolls back staged work before a fresh retry  10262ms\n   \u2713 'preserves the original deadline of an\u2026' and rolls back staged work before a fresh retry  708ms\n \u2713 tests/integration/execution-cli.test.ts (1 test) 12165ms\n   \u2713 runs publish -> tick -> dispatch -> restricted worker -> terminal through the real CLI  5094ms\n \u2713 tests/unit/telemetry.test.ts (11 tests) 1707ms\n     \u2713 contains exporter failures without leaking their messages or waiting for hung shutdown  1516ms\n \u2713 tests/integration/watchdog-observation.test.ts (1 test) 8577ms\n   \u2713 recovers later pages when backlog observation stays locked, reports unavailable data, and resumes observations  2699ms\n \u2713 tests/integration/watchdog-connection.test.ts (1 test) 5672ms\n   \u2713 retries a real stalled PostgreSQL handshake and resumes scans when the connection recovers  430ms\n \u2713 tests/unit/vendor.test.ts (4 tests) 3519ms\n     \u2713 checks unmodified before acquiring a database connection  346ms\n \u2713 tests/unit/dispatcher.test.ts (3 tests) 19ms\n \u2713 tests/unit/config.test.ts (10 tests) 21ms\n \u2713 tests/unit/watchdog-config.test.ts (11 tests) 16ms\n \u2713 tests/unit/worker-group.test.ts (13 tests) 20ms\n\n Test Files  25 passed (25)\n      Tests  267 passed (267)\n   Start at  16:15:10\n   Duration  437.78s (transform 1.36s, setup 0ms, import 26.98s, tests 400.96s, environment 5ms)\n\nJSON report written to C:/Users/Khang/pw/pghelm-slice6-build/test-results/slice-6-full.json\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm exec vitest run tests/integration/observability-runtime.test.ts tests/integration/database-metrics.test.ts --reporter=default --reporter=json --outputFile=test-results/slice-6-final-focused.json",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "exec",
+        "vitest",
+        "run",
+        "tests/integration/observability-runtime.test.ts",
+        "tests/integration/database-metrics.test.ts",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile=test-results/slice-6-final-focused.json"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:24:53.714637+00:00",
+      "exit_code": 0,
+      "seconds": 29.115,
+      "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-build\n\n \u2713 tests/integration/database-metrics.test.ts (10 tests) 10642ms\n   \u2713 counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms  3467ms\n   \u2713 bounds a blocked scrape and returns its only connection for the next successful scrape  1110ms\n \u2713 tests/integration/observability-runtime.test.ts (7 tests) 13072ms\n   \u2713 bounds two simultaneous handlers and shares valid traces through durable dispatch and completion  3242ms\n   \u2713 completes real jobs while its trace exporter fails  2314ms\n   \u2713 aborts an active cooperative sibling after another handler refuses cancellation  2130ms\n\n Test Files  2 passed (2)\n      Tests  17 passed (17)\n   Start at  16:24:26\n   Duration  27.49s (transform 350ms, setup 0ms, import 3.08s, tests 23.71s, environment 0ms)\n\nJSON report written to C:/Users/Khang/pw/pghelm-slice6-build/test-results/slice-6-final-focused.json\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm typecheck",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:24:58.572363+00:00",
+      "exit_code": 0,
+      "seconds": 4.615,
+      "stdout": "\n> pghelm@0.1.0 typecheck C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> tsc --noEmit\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "pnpm lint",
+      "argv": [
+        "C:/nvm4w/nodejs/node.exe",
+        "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+        "lint"
+      ],
+      "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+      "recorded_at": "2026-10-19T20:25:04.267415+00:00",
+      "exit_code": 0,
+      "seconds": 5.54,
+      "stdout": "\n> pghelm@0.1.0 lint C:\\Users\\Khang\\pw\\pghelm-slice6-build\n> eslint .\n\n",
+      "stderr": ""
+    }
+  ]
+}

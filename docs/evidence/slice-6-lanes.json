@@ -1,0 +1,1043 @@
+{
+  "watchdog-red": {
+    "command": "pnpm exec vitest run tests/integration/watchdog-observation.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-6-watchdog-red.json",
+    "argv": [
+      "C:/nvm4w/nodejs/node.exe",
+      "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+      "exec",
+      "vitest",
+      "run",
+      "tests/integration/watchdog-observation.test.ts",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile.json=test-results/slice-6-watchdog-red.json"
+    ],
+    "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-watchdog",
+    "recorded_at": "2026-10-19T19:55:44.023858+00:00",
+    "exit_code": 1,
+    "seconds": 19.447,
+    "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-watchdog\n\n \u00d7 tests/integration/watchdog-observation.test.ts > recovers later pages when backlog observation stays locked, reports unavailable data, and resumes observations 7290ms\n   \u2192 Expected watchdog progress before deadline\n\n Test Files  1 failed (1)\n      Tests  1 failed (1)\n   Start at  15:55:26\n   Duration  17.56s (transform 278ms, setup 0ms, import 2.20s, tests 15.03s, environment 0ms)\n\nJSON report written to C:/Users/Khang/pw/pghelm-slice6-watchdog/test-results/slice-6-watchdog-red.json\n",
+    "stderr": "\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af\n\n FAIL  tests/integration/watchdog-observation.test.ts > recovers later pages when backlog observation stays locked, reports unavailable data, and resumes observations\nError: Expected watchdog progress before deadline\n \u276f until tests/integration/watchdog-observation.test.ts:35:9\n     33|   const deadline = Date.now() + 7000;\n     34|   while (Date.now() < deadline) { if (await check()) return; await del\u2026\n     35|   throw new Error('Expected watchdog progress before deadline');\n       |         ^\n     36| }\n     37| \n \u276f tests/integration/watchdog-observation.test.ts:51:5\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[1/1]\u23af\n\n"
+  },
+  "watchdog-green": {
+    "command": "pnpm exec vitest run tests/integration/watchdog-observation.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-6-watchdog-green.json",
+    "argv": [
+      "C:/nvm4w/nodejs/node.exe",
+      "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+      "exec",
+      "vitest",
+      "run",
+      "tests/integration/watchdog-observation.test.ts",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile.json=test-results/slice-6-watchdog-green.json"
+    ],
+    "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-watchdog",
+    "recorded_at": "2026-10-19T19:56:15.667680+00:00",
+    "exit_code": 0,
+    "seconds": 11.804,
+    "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-watchdog\n\n \u2713 tests/integration/watchdog-observation.test.ts > recovers later pages when backlog observation stays locked, reports unavailable data, and resumes observations 2605ms\n\n Test Files  1 passed (1)\n      Tests  1 passed (1)\n   Start at  15:56:05\n   Duration  10.19s (transform 179ms, setup 0ms, import 1.39s, tests 8.51s, environment 0ms)\n\nJSON report written to C:/Users/Khang/pw/pghelm-slice6-watchdog/test-results/slice-6-watchdog-green.json\n",
+    "stderr": ""
+  },
+  "watchdog-regression": {
+    "command": "pnpm exec vitest run tests/integration/watchdog.test.ts tests/integration/watchdog-observation.test.ts --reporter=verbose --reporter=json --outputFile.json=test-results/slice-6-watchdog-regression.json",
+    "argv": [
+      "C:/nvm4w/nodejs/node.exe",
+      "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+      "exec",
+      "vitest",
+      "run",
+      "tests/integration/watchdog.test.ts",
+      "tests/integration/watchdog-observation.test.ts",
+      "--reporter=verbose",
+      "--reporter=json",
+      "--outputFile.json=test-results/slice-6-watchdog-regression.json"
+    ],
+    "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-watchdog",
+    "recorded_at": "2026-10-19T19:57:39.226067+00:00",
+    "exit_code": 0,
+    "seconds": 53.201,
+    "stdout": "\n RUN  v4.0.18 C:/Users/Khang/pw/pghelm-slice6-watchdog\n\n \u2713 tests/integration/watchdog.test.ts > skips a locked shard, bounds pages, and revisits it after cursor wrap 1698ms\n \u2713 tests/integration/watchdog.test.ts > does not scan or mutate on an already-canceled page 332ms\n \u2713 tests/integration/watchdog.test.ts > reports exhausted heads and due retries without executing or terminalizing them 2115ms\n \u2713 tests/integration/watchdog.test.ts > two actual watchdog processes recover one expired attempt once without any executor 1325ms\n \u2713 tests/integration/watchdog.test.ts > rejects missing expiry grant before recovery 825ms\n \u2713 tests/integration/watchdog.test.ts > rejects missing read before recovery 1000ms\n \u2713 tests/integration/watchdog.test.ts > rejects payload column before recovery 820ms\n \u2713 tests/integration/watchdog.test.ts > rejects worker function before recovery 881ms\n \u2713 tests/integration/watchdog.test.ts > rejects admin before recovery 886ms\n \u2713 tests/integration/watchdog.test.ts > retains the last processed cursor when canceled between shard transactions 695ms\n \u2713 tests/integration/watchdog.test.ts > rescans a partially committed page after losing a later COMMIT response 1615ms\n \u2713 tests/integration/watchdog.test.ts > recovers a killed worker 'before' effect, watchdog first=false, and records database timing 2384ms\n \u2713 tests/integration/watchdog.test.ts > recovers a killed worker 'after' effect, watchdog first=false, and records database timing 2440ms\n \u2713 tests/integration/watchdog.test.ts > recovers a killed worker 'before' effect, watchdog first=false, and records database timing 2772ms\n \u2713 tests/integration/watchdog.test.ts > recovers a killed worker 'after' effect, watchdog first=true, and records database timing 3592ms\n \u2713 tests/integration/watchdog-observation.test.ts > recovers later pages when backlog observation stays locked, reports unavailable data, and resumes observations 2592ms\n\n Test Files  2 passed (2)\n      Tests  16 passed (16)\n   Start at  15:56:48\n   Duration  51.13s (transform 278ms, setup 0ms, import 2.74s, tests 47.65s, environment 0ms)\n\nJSON report written to C:/Users/Khang/pw/pghelm-slice6-watchdog/test-results/slice-6-watchdog-regression.json\n",
+    "stderr": ""
+  },
+  "database-final3": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 1,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 10,
+    "numPassedTests": 10,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792440214208,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "status": "passed",
+            "title": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "duration": 365.872199999998,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "status": "passed",
+            "title": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "duration": 4033.155999999999,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive payload permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive payload permissions before collection",
+            "duration": 692.8896000000022,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive mutation permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive mutation permissions before collection",
+            "duration": 478.7505999999994,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive column write permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive column write permissions before collection",
+            "duration": 15.040499999999156,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive inherited write permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive inherited write permissions before collection",
+            "duration": 36.95089999999982,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "status": "passed",
+            "title": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "duration": 141.03039999999964,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "status": "passed",
+            "title": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "duration": 1246.4079999999994,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "status": "passed",
+            "title": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "duration": 173.39190000000235,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "status": "passed",
+            "title": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "duration": 198.8112000000001,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792440232871,
+        "endTime": 1792440240255.8113,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-database/tests/integration/database-metrics.test.ts"
+      }
+    ]
+  },
+  "monitor-cli": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 1,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 4,
+    "numPassedTests": 4,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792440558496,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "serves cached metrics from the actual monitor CLI through blocked collection, failure, recovery and shutdown",
+            "status": "passed",
+            "title": "serves cached metrics from the actual monitor CLI through blocked collection, failure, recovery and shutdown",
+            "duration": 4101.0766,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects administrator configuration in the actual monitor CLI",
+            "status": "passed",
+            "title": "rejects administrator configuration in the actual monitor CLI",
+            "duration": 926.3657999999996,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects missing dedicated URL configuration in the actual monitor CLI",
+            "status": "passed",
+            "title": "rejects missing dedicated URL configuration in the actual monitor CLI",
+            "duration": 866.9354999999996,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects a wider native pool before starting the monitor server",
+            "status": "passed",
+            "title": "rejects a wider native pool before starting the monitor server",
+            "duration": 12.165199999999459,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792440568258,
+        "endTime": 1792440574166.1653,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-database/tests/integration/monitor.test.ts"
+      }
+    ]
+  },
+  "database-isolation-red": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 0,
+    "numFailedTestSuites": 1,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 10,
+    "numPassedTests": 0,
+    "numFailedTests": 1,
+    "numPendingTests": 9,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792441123713,
+    "success": false,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "status": "skipped",
+            "title": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "status": "skipped",
+            "title": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive payload permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive payload permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive mutation permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive mutation permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive column write permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive column write permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive inherited write permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive inherited write permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "status": "skipped",
+            "title": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "status": "failed",
+            "title": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "duration": 98.05389999999989,
+            "failureMessages": [
+              "AssertionError: expected TypeError: Cannot read properties of unde\u2026 to match object { code: '55P03' }\n    at _Assertion.<anonymous> (file:///C:/Users/Khang/pw/pghelm-slice6-database/node_modules/.pnpm/@vitest+expect@4.0.18/node_modules/@vitest/expect/dist/index.js:1216:10)\n    at _Assertion.<anonymous> (file:///C:/Users/Khang/pw/pghelm-slice6-database/node_modules/.pnpm/@vitest+expect@4.0.18/node_modules/@vitest/expect/dist/index.js:1090:14)\n    at _Assertion.methodWrapper (file:///C:/Users/Khang/pw/pghelm-slice6-database/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at file:///C:/Users/Khang/pw/pghelm-slice6-database/node_modules/.pnpm/@vitest+expect@4.0.18/node_modules/@vitest/expect/dist/index.js:1704:20\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at C:/Users/Khang/pw/pghelm-slice6-database/tests/integration/database-metrics.test.ts:146:9\n    at file:///C:/Users/Khang/pw/pghelm-slice6-database/node_modules/.pnpm/@vitest+runner@4.0.18/node_modules/@vitest/runner/dist/index.js:915:20"
+            ],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "status": "skipped",
+            "title": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "status": "skipped",
+            "title": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792441130350,
+        "endTime": 1792441130448.054,
+        "status": "failed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-database/tests/integration/database-metrics.test.ts"
+      }
+    ]
+  },
+  "database-isolation-green": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 1,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 10,
+    "numPassedTests": 1,
+    "numFailedTests": 0,
+    "numPendingTests": 9,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792441150189,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "status": "skipped",
+            "title": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "status": "skipped",
+            "title": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive payload permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive payload permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive mutation permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive mutation permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive column write permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive column write permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive inherited write permissions before collection",
+            "status": "skipped",
+            "title": "rejects excessive inherited write permissions before collection",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "status": "skipped",
+            "title": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "status": "passed",
+            "title": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "duration": 1205.1538,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "status": "skipped",
+            "title": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "status": "skipped",
+            "title": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792441156990,
+        "endTime": 1792441158195.1538,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-database/tests/integration/database-metrics.test.ts"
+      }
+    ]
+  },
+  "database-isolation-full": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 1,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 10,
+    "numPassedTests": 10,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792441186275,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "status": "passed",
+            "title": "exports empty durable state and separately accounts for storage, WAL and queue health",
+            "duration": 184.53349999999955,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "status": "passed",
+            "title": "counts real successful failed retried and abandoned work and uses database timestamps for cumulative histograms",
+            "duration": 3469.8458,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive payload permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive payload permissions before collection",
+            "duration": 36.06240000000071,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive mutation permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive mutation permissions before collection",
+            "duration": 39.31700000000092,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive column write permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive column write permissions before collection",
+            "duration": 13.012099999999919,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excessive inherited write permissions before collection",
+            "status": "passed",
+            "title": "rejects excessive inherited write permissions before collection",
+            "duration": 36.833199999999124,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "status": "passed",
+            "title": "rejects administrator credentials and missing observation privileges without exposing payloads",
+            "duration": 102.36440000000039,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "status": "passed",
+            "title": "bounds a blocked scrape and returns its only connection for the next successful scrape",
+            "duration": 1144.2443000000003,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "status": "passed",
+            "title": "preserves a stricter PostgreSQL transaction deadline instead of extending it",
+            "duration": 134.21160000000054,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "status": "passed",
+            "title": "observes valid ownership and ticker pause or missing consumer independently of execution backlog",
+            "duration": 96.90250000000015,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792441192103,
+        "endTime": 1792441197362.9026,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-database/tests/integration/database-metrics.test.ts"
+      }
+    ]
+  },
+  "outage-isolation-red": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 0,
+    "numFailedTestSuites": 1,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 6,
+    "numPassedTests": 0,
+    "numFailedTests": 1,
+    "numPendingTests": 5,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792441133901,
+    "success": false,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "status": "skipped",
+            "title": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excess or duplicate workers before acquiring any shard",
+            "status": "skipped",
+            "title": "rejects excess or duplicate workers before acquiring any shard",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "cancels and drains sibling workers when a shard cannot be acquired",
+            "status": "skipped",
+            "title": "cancels and drains sibling workers when a shard cannot be acquired",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts one ticker call independently of its three maintenance calls",
+            "status": "skipped",
+            "title": "counts one ticker call independently of its three maintenance calls",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "producer writes a valid trace context into the durable envelope",
+            "status": "skipped",
+            "title": "producer writes a valid trace context into the durable envelope",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "completes real jobs while its trace exporter fails",
+            "status": "failed",
+            "title": "completes real jobs while its trace exporter fails",
+            "duration": 9996.474299999998,
+            "failureMessages": [
+              "Error: Observation deadline\n    at until (C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts:33:9)\n    at C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts:145:5\n    at file:///C:/Users/Khang/pw/pghelm-slice6-telemetry/node_modules/.pnpm/@vitest+runner@4.0.18/node_modules/@vitest/runner/dist/index.js:915:20"
+            ],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792441141950,
+        "endTime": 1792441151946.4744,
+        "status": "failed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts"
+      }
+    ]
+  },
+  "outage-isolation-green": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 1,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 7,
+    "numPassedTests": 1,
+    "numFailedTests": 0,
+    "numPendingTests": 6,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792441295750,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "status": "skipped",
+            "title": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excess or duplicate workers before acquiring any shard",
+            "status": "skipped",
+            "title": "rejects excess or duplicate workers before acquiring any shard",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "cancels and drains sibling workers when a shard cannot be acquired",
+            "status": "skipped",
+            "title": "cancels and drains sibling workers when a shard cannot be acquired",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts one ticker call independently of its three maintenance calls",
+            "status": "skipped",
+            "title": "counts one ticker call independently of its three maintenance calls",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "producer writes a valid trace context into the durable envelope",
+            "status": "skipped",
+            "title": "producer writes a valid trace context into the durable envelope",
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "completes real jobs while its trace exporter fails",
+            "status": "passed",
+            "title": "completes real jobs while its trace exporter fails",
+            "duration": 2406.7245999999996,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "aborts an active cooperative sibling after another handler refuses cancellation",
+            "status": "skipped",
+            "title": "aborts an active cooperative sibling after another handler refuses cancellation",
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792441301928,
+        "endTime": 1792441304334.7246,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts"
+      }
+    ]
+  },
+  "runtime-resource-proof": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 0,
+    "numFailedTestSuites": 1,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 7,
+    "numPassedTests": 4,
+    "numFailedTests": 3,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792441321368,
+    "success": false,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "status": "passed",
+            "title": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "duration": 3339.6002,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excess or duplicate workers before acquiring any shard",
+            "status": "passed",
+            "title": "rejects excess or duplicate workers before acquiring any shard",
+            "duration": 6.205599999999322,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "cancels and drains sibling workers when a shard cannot be acquired",
+            "status": "passed",
+            "title": "cancels and drains sibling workers when a shard cannot be acquired",
+            "duration": 34.28850000000057,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts one ticker call independently of its three maintenance calls",
+            "status": "passed",
+            "title": "counts one ticker call independently of its three maintenance calls",
+            "duration": 45.35109999999986,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "producer writes a valid trace context into the durable envelope",
+            "status": "failed",
+            "title": "producer writes a valid trace context into the durable envelope",
+            "duration": 71.0673999999999,
+            "failureMessages": [
+              "TypeError: Cannot read properties of undefined (reading 'envelope')\n    at C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts:179:115\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/Khang/pw/pghelm-slice6-telemetry/node_modules/.pnpm/@vitest+runner@4.0.18/node_modules/@vitest/runner/dist/index.js:915:20"
+            ],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "completes real jobs while its trace exporter fails",
+            "status": "failed",
+            "title": "completes real jobs while its trace exporter fails",
+            "duration": 10873.65,
+            "failureMessages": [
+              "Error: Observation deadline\n    at until (C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts:40:9)\n    at C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts:202:5\n    at file:///C:/Users/Khang/pw/pghelm-slice6-telemetry/node_modules/.pnpm/@vitest+runner@4.0.18/node_modules/@vitest/runner/dist/index.js:915:20"
+            ],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "aborts an active cooperative sibling after another handler refuses cancellation",
+            "status": "failed",
+            "title": "aborts an active cooperative sibling after another handler refuses cancellation",
+            "duration": 64.372800000001,
+            "failureMessages": [
+              "AssertionError: expected { status: 'committed', \u2026(5) } to match object { accepted: 2 }\n(5 matching properties omitted from actual)\n    at Proxy.<anonymous> (file:///C:/Users/Khang/pw/pghelm-slice6-telemetry/node_modules/.pnpm/@vitest+expect@4.0.18/node_modules/@vitest/expect/dist/index.js:1216:10)\n    at Proxy.<anonymous> (file:///C:/Users/Khang/pw/pghelm-slice6-telemetry/node_modules/.pnpm/@vitest+expect@4.0.18/node_modules/@vitest/expect/dist/index.js:1090:14)\n    at Proxy.methodWrapper (file:///C:/Users/Khang/pw/pghelm-slice6-telemetry/node_modules/.pnpm/chai@6.3.0/node_modules/chai/index.js:1737:25)\n    at C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts:210:45\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/Khang/pw/pghelm-slice6-telemetry/node_modules/.pnpm/@vitest+runner@4.0.18/node_modules/@vitest/runner/dist/index.js:915:20"
+            ],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792441328465,
+        "endTime": 1792441342900.3728,
+        "status": "failed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts"
+      }
+    ]
+  },
+  "runtime-resource-proof-2": {
+    "numTotalTestSuites": 1,
+    "numPassedTestSuites": 1,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 7,
+    "numPassedTests": 7,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792441381603,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "status": "passed",
+            "title": "bounds two simultaneous handlers and shares valid traces through durable dispatch and completion",
+            "duration": 3050.4562000000005,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects excess or duplicate workers before acquiring any shard",
+            "status": "passed",
+            "title": "rejects excess or duplicate workers before acquiring any shard",
+            "duration": 6.013100000000122,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "cancels and drains sibling workers when a shard cannot be acquired",
+            "status": "passed",
+            "title": "cancels and drains sibling workers when a shard cannot be acquired",
+            "duration": 34.35230000000047,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "counts one ticker call independently of its three maintenance calls",
+            "status": "passed",
+            "title": "counts one ticker call independently of its three maintenance calls",
+            "duration": 41.83209999999963,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "producer writes a valid trace context into the durable envelope",
+            "status": "passed",
+            "title": "producer writes a valid trace context into the durable envelope",
+            "duration": 230.21119999999974,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "completes real jobs while its trace exporter fails",
+            "status": "passed",
+            "title": "completes real jobs while its trace exporter fails",
+            "duration": 2352.4284000000007,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "aborts an active cooperative sibling after another handler refuses cancellation",
+            "status": "passed",
+            "title": "aborts an active cooperative sibling after another handler refuses cancellation",
+            "duration": 2108.2891999999993,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792441388602,
+        "endTime": 1792441396427.2893,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice6-telemetry/tests/integration/observability-runtime.test.ts"
+      }
+    ]
+  }
+}

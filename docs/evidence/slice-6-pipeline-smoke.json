@@ -1,0 +1,16 @@
+{
+  "command": "pnpm exec node infra/observability/smoke.mjs",
+  "argv": [
+    "C:/nvm4w/nodejs/node.exe",
+    "C:/Users/Khang/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs",
+    "exec",
+    "node",
+    "infra/observability/smoke.mjs"
+  ],
+  "cwd": "C:\\Users\\Khang\\pw\\pghelm-slice6-build",
+  "recorded_at": "2026-10-19T20:13:31.935117+00:00",
+  "exit_code": 0,
+  "seconds": 13.772,
+  "stdout": "{\"kind\":\"observability-smoke\",\"postgresImage\":\"postgres:17-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826\",\"node\":\"v24.21.0\",\"publishedJobs\":6,\"terminalOutcomes\":[{\"kind\":\"success\",\"n\":6}],\"configuredWorkerConcurrency\":2,\"workerPoolConnections\":2,\"monitorPoolConnections\":1,\"metrics\":{\"dispatched\":[{\"metric\":{},\"value\":[1792440808.964,\"6\"]}],\"completed\":[{\"metric\":{},\"value\":[1792440811.189,\"6\"]}],\"durableSuccess\":[{\"metric\":{\"__name__\":\"pghelm_terminal_jobs\",\"instance\":\"host.docker.internal:9468\",\"job\":\"pghelm\",\"outcome\":\"success\",\"process_role\":\"monitor\"},\"value\":[1792440811.195,\"6\"]}],\"pending\":[{\"metric\":{\"__name__\":\"pghelm_pending_jobs\",\"instance\":\"host.docker.internal:9468\",\"job\":\"pghelm\",\"process_role\":\"monitor\"},\"value\":[1792440811.2,\"0\"]}],\"handlerSamples\":[{\"metric\":{\"__name__\":\"pghelm_duration_seconds_count\",\"instance\":\"host.docker.internal:9465\",\"job\":\"pghelm\",\"process_role\":\"worker\",\"role\":\"worker\",\"stage\":\"handler\"},\"value\":[1792440811.205,\"6\"]}],\"monitorHealthy\":[{\"metric\":{\"__name__\":\"pghelm_monitor_collection_success\",\"instance\":\"host.docker.internal:9468\",\"job\":\"pghelm\",\"process_role\":\"monitor\"},\"value\":[1792440811.21,\"1\"]}]},\"traceId\":\"fa2cdec1af3eab279e226196f82f6192\",\"tracedJobId\":\"87c3d21c-db96-4379-a014-93beded841c1\",\"exportedSpanNames\":[\"producer.enqueue\",\"dispatcher.stage_ack\",\"worker.handler\",\"worker.complete\",\"worker.attempt\"],\"handlerFixtureDelayMs\":250,\"dashboardPanels\":18,\"grafanaDatasource\":\"OK\",\"benchmark\":false}\n",
+  "stderr": ""
+}

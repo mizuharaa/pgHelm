@@ -1,0 +1,34 @@
+{
+  "sustainedBacklog": {
+    "jobs": 40,
+    "shards": 2,
+    "handlerDelayMs": 20,
+    "heldMs": 1206.2610000000004,
+    "backlogWhileHeld": 40,
+    "globalActivePeak": 2,
+    "perShardActivePeaks": [
+      1,
+      1
+    ],
+    "sampleIntervalMs": 5,
+    "samples": 242,
+    "poolPeak": 2,
+    "waitingPeak": 1,
+    "rssBaselineBytes": 126525440,
+    "rssPeakBytes": 127815680,
+    "rssGrowthLimitBytes": 134217728,
+    "nodeVersion": "v24.21.0",
+    "note": "Correctness/resource-bound test, not a throughput benchmark."
+  },
+  "siblingFailure": {
+    "started": 2,
+    "cooperativeAborted": true,
+    "globalActivePeak": 2,
+    "perShardActivePeaks": [
+      1,
+      1
+    ],
+    "acceptedCompletions": 0,
+    "remainingHandlersAfterFixtureDrain": 0
+  }
+}

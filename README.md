@@ -2,7 +2,7 @@
 
 PostgreSQL Distributed Worker Engine: an execution and coordination layer being built over PgQue.
 
-**Status: Slice 5 watchdog recovery is complete for its approved scope and Claude approved snapshot `898d1b4`. The full regression passed 221/221 across 19 files before a final test-only extension; the extended recovery file then passed 15/15, with typecheck/lint passing again. Product code and its successful build are unchanged. See [the Slice 5 report](docs/slice-5.md) for evidence and operational limits. Comparative throughput benchmarks remain deferred.**
+**Status: Slice 6 adds process metrics, database monitoring, distributed traces, a local Grafana dashboard and bounded worker groups. See [the measurement contract](docs/metrics.md) and [local stack walkthrough](docs/observability-stack.md). Slice 6 final verification/review is in progress; comparative throughput benchmarks remain deferred to Slice 7.**
 
 Work proceeds one slice at a time, with explicit user approval before the next slice. See [the architecture review](docs/slice-0.md) and [review history](docs/review-log.md).
 
@@ -41,7 +41,7 @@ Integration suites create dedicated pinned PostgreSQL containers and stop only t
 
 See [Slice 3](docs/slice-3.md) for the lease-only CLI and restricted login setup, and [the Slice 4 plan](docs/slice-4-plan.md) for execution and recovery boundaries. The existing [Slice 2 smoke](docs/slice-2-smoke.md) verifies durable ingestion. A successful start intent or lease acquisition is not proof that application logic ran.
 
-After migrations, reapply `infra/worker-role.sql` as the administrator to grant the new failure transition. With a separate restricted `WORKER_DATABASE_URL`, run `node --env-file-if-exists=.env dist/cli.js worker 0` for shard 0. Run another process with a different shard ID for parallel work. The `lease-worker` command still manages ownership without executing jobs. Workers run only the registered `demo.text` handler; arbitrary code in payloads is never executed.
+After migrations, reapply `infra/worker-role.sql` as the administrator to grant the new failure transition. With a separate restricted `WORKER_DATABASE_URL`, run `node --env-file-if-exists=.env dist/cli.js worker 0` for shard 0. For two parallel shards in one process, set `WORKER_CONCURRENCY=2` and run `worker 0,1`; both share the bounded pool. Duplicate/excess shard selections fail before acquisition. Separate processes may also compete for shards. The `lease-worker` command still manages ownership without executing jobs. Workers run only the registered `demo.text` handler; arbitrary code in payloads is never executed.
 
 An execution worker checks EXECUTE permission on all six transitions before claiming a shard and reports `WORKER_PRIVILEGES_MISSING` if provisioning is incomplete. A handler's resolved promise means its work is fully complete. A handler that stops early on cancellation must reject, for example with `context.signal.throwIfAborted()`; simply returning is a success declaration, even during shutdown. The engine cannot inspect whether arbitrary application work was completed.
 
@@ -68,7 +68,7 @@ After migrations, apply `infra/watchdog-role.sql` as the administrator, create a
 
 Watchdogs skip busy shard rows, revisit them after cursor wrap, and atomically record expired ownership. A recovered shard retains its retry deadline and attempt budget. Exhausted heads await an available worker for terminalization. Logs report page observations, not global backlog totals; a failed page can include already-committed shard transactions and is logged as `unknown_or_partial`. Durable `pghelm.coordination_event` rows are the recovery audit. An age observation alone does not establish a permanently stalled job.
 
-A repeatedly failing observation query keeps the prior page cursor, so later pages can wait until the read failure or lock clears. Also, idle-session/idle-transaction timeouts and resource errors such as too many connections require external restart under the narrow retry policy. These are documented operating limits, not production availability guarantees.
+An optional observation query failure now advances past committed recoveries and reports unavailable values as null, allowing later pages to proceed. Actual recovery transaction errors retain the prior-cursor replay policy. Idle-session/idle-transaction timeouts and resource errors such as too many connections still require external restart under the narrow retry policy. These are documented operating limits, not production availability guarantees.
 
 The watchdog cannot read pgHelm payload columns or execute worker transitions. Pinned PgQue itself grants PUBLIC reads on metadata, retry records, and live event tables; those inherited source-payload reads remain. Do not treat this local role setup as isolation from all queue payloads.
 

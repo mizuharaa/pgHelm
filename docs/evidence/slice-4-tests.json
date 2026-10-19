@@ -3816,5 +3816,297 @@
         "name": "C:/Users/Khang/pw/pghelm-slice4-build/tests/unit/vendor.test.ts"
       }
     ]
+  },
+  "final_affected_paths_after_second_repair": {
+    "numTotalTestSuites": 2,
+    "numPassedTestSuites": 2,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 27,
+    "numPassedTests": 27,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1792432297531,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "runs publish -> tick -> dispatch -> restricted worker -> terminal through the real CLI",
+            "status": "passed",
+            "title": "runs publish -> tick -> dispatch -> restricted worker -> terminal through the real CLI",
+            "duration": 3307.9165000000003,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792432345860,
+        "endTime": 1792432349167.9165,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice4-build/tests/integration/execution-cli.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [],
+            "fullName": "rejects missing execution privileges before acquiring a lease or starting an attempt",
+            "status": "passed",
+            "title": "rejects missing execution privileges before acquiring a lease or starting an attempt",
+            "duration": 133.84069999999883,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "executes a typed handler under restricted credentials and commits one durable success",
+            "status": "passed",
+            "title": "executes a typed handler under restricted credentials and commits one durable success",
+            "duration": 135.46980000000076,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "regression: accepts uppercase UUID envelopes without changing the idempotency key",
+            "status": "passed",
+            "title": "regression: accepts uppercase UUID envelopes without changing the idempotency key",
+            "duration": 127.7536,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "retries an actual handler exception before success with one invocation at a time",
+            "status": "passed",
+            "title": "retries an actual handler exception before success with one invocation at a time",
+            "duration": 1138.5600000000013,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds exception handler failures and unblocks the next job",
+            "status": "passed",
+            "title": "bounds exception handler failures and unblocks the next job",
+            "duration": 3280.8267000000014,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds unknown handler failures and unblocks the next job",
+            "status": "passed",
+            "title": "bounds unknown handler failures and unblocks the next job",
+            "duration": 3302.119599999998,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "runs independent shards in parallel and renews ownership throughout a slow handler",
+            "status": "passed",
+            "title": "runs independent shards in parallel and renews ownership throughout a slow handler",
+            "duration": 1989.5443999999989,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "keeps two execution workers on one shard to one active handler and one accepted terminal",
+            "status": "passed",
+            "title": "keeps two execution workers on one shard to one active handler and one accepted terminal",
+            "duration": 213.7020999999986,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "cancels on a real heartbeat lock timeout without recording a handler failure",
+            "status": "passed",
+            "title": "cancels on a real heartbeat lock timeout without recording a handler failure",
+            "duration": 1296.9632999999994,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "regression: success finalization stops after an earlier heartbeat fails",
+            "status": "passed",
+            "title": "regression: success finalization stops after an earlier heartbeat fails",
+            "duration": 1207.5587000000014,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "regression: failure finalization stops after an earlier heartbeat fails",
+            "status": "passed",
+            "title": "regression: failure finalization stops after an earlier heartbeat fails",
+            "duration": 1197.4892,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "records cooperative handler timeouts and eventually exhausts the retry budget",
+            "status": "passed",
+            "title": "records cooperative handler timeouts and eventually exhausts the retry budget",
+            "duration": 3305.5432999999975,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "bounds shutdown for an uncooperative handler and leaves its intent for expiry recovery",
+            "status": "passed",
+            "title": "bounds shutdown for an uncooperative handler and leaves its intent for expiry recovery",
+            "duration": 1093.1804999999986,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "shutdown-drain: preserves a handler success settled after cancellation",
+            "status": "passed",
+            "title": "shutdown-drain: preserves a handler success settled after cancellation",
+            "duration": 245.35499999999956,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "shutdown-drain: preserves a handler rejection settled after cancellation",
+            "status": "passed",
+            "title": "shutdown-drain: preserves a handler rejection settled after cancellation",
+            "duration": 120.99299999999857,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "reconciles a real lost start COMMIT reply without duplicating authorized attempts",
+            "status": "passed",
+            "title": "reconciles a real lost start COMMIT reply without duplicating authorized attempts",
+            "duration": 160.88490000000093,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "reconciles a real lost completion COMMIT reply without duplicating authorized attempts",
+            "status": "passed",
+            "title": "reconciles a real lost completion COMMIT reply without duplicating authorized attempts",
+            "duration": 134.86709999999948,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "reconciles a real lost failure COMMIT reply without duplicating authorized attempts",
+            "status": "passed",
+            "title": "reconciles a real lost failure COMMIT reply without duplicating authorized attempts",
+            "duration": 1181.3374999999978,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "preserves 'start' backend death before COMMIT when inspection is denied=false",
+            "status": "passed",
+            "title": "preserves 'start' backend death before COMMIT when inspection is denied=false",
+            "duration": 75.88060000000041,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "preserves 'start' backend death before COMMIT when inspection is denied=true",
+            "status": "passed",
+            "title": "preserves 'start' backend death before COMMIT when inspection is denied=true",
+            "duration": 103.04349999999977,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "preserves 'completion' backend death before COMMIT when inspection is denied=true",
+            "status": "passed",
+            "title": "preserves 'completion' backend death before COMMIT when inspection is denied=true",
+            "duration": 144.7514999999985,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "stops on an uncooperative handler timeout without accepting a failure or launching another attempt",
+            "status": "passed",
+            "title": "stops on an uncooperative handler timeout without accepting a failure or launching another attempt",
+            "duration": 1140.2929000000004,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "recovers killed processes 'before effect' using stable idempotency",
+            "status": "passed",
+            "title": "recovers killed processes 'before effect' using stable idempotency",
+            "duration": 1669.4858999999997,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "recovers killed processes 'after effect' using stable idempotency",
+            "status": "passed",
+            "title": "recovers killed processes 'after effect' using stable idempotency",
+            "duration": 1704.6014000000032,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "recovers killed processes 'repeated before/after effects' using stable idempotency",
+            "status": "passed",
+            "title": "recovers killed processes 'repeated before/after effects' using stable idempotency",
+            "duration": 2735.040500000003,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [],
+            "fullName": "terminalizes three crashed starts without a fourth handler invocation and processes the next job",
+            "status": "passed",
+            "title": "terminalizes three crashed starts without a fourth handler invocation and processes the next job",
+            "duration": 3758.1159000000043,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1792432306196,
+        "endTime": 1792432337797.116,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/Khang/pw/pghelm-slice4-build/tests/integration/execution.test.ts"
+      }
+    ]
   }
 }

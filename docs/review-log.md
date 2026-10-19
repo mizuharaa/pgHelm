@@ -1720,3 +1720,37 @@ Host dispositions (repair round 2):
 - S4R2-03 accepted. Reproduce missing fail_attempt grant at startup; check all six execution transition privileges before lease acquisition, report fixed WORKER_PRIVILEGES_MISSING, and test no ownership/attempt is created. Keep lease-only behavior unchanged.
 
 Both allowed final inspection rounds are used and both returned REVISE. Complete these authorized repairs and their proof, but do not claim final Claude approval or launch a third inspection without an explicit round extension. Candidate remains on build/slice4; do not merge to main while final acceptance is unresolved. Supplemental Codex review does not replace independent Claude inspection.
+
+## Slice 4 final repair proof at 5104be3
+
+Host observed final affected-path run:27/27 tests,2files,52.30s,exit0,no failures/skips. This includes all26 runtime cases and the actual restricted CLI flow. Final typecheck, lint and build each exit0. Raw records and test assertions are under docs/evidence/slice-4-commands.json and slice-4-tests.json. The prior165-test full run was before this narrow final repair; no full166-case run is claimed. No benchmark was run.
+
+### Spec follow-up — complete response
+
+Spec follow-up at 5104be3: no residual implementation mismatch found in the repair delta.
+
+- The handler type and README now explicitly define resolution as completed work and require rejection for incomplete cancellation.
+- The shutdown test performs a real SQL insert into the synthetic idempotent effect sink before resolving. Its cancellation case rejects before that insert and asserts no effect or terminal. This tests application completion separately from accepted completion.
+- Startup checks all six transition EXECUTE privileges before lease acquisition. The real database test revokes fail_attempt, expects the fixed safe error, and verifies no ownership, attempt, or handler invocation.
+- The committed-start/shutdown window is honestly documented as consuming attempt budget and requiring lease expiry. No unreviewed withdrawal transition was added.
+
+Closeout wording remains appropriately withheld: two Claude REVISE results are recorded, and this supplemental review does not replace fresh independent inspection. When updating the report, distinguish the historical165-test full run from the pending affected-path verification of this final repair.
+
+Static review only; no tests executed or files edited. These tests use real PostgreSQL fixtures, but their current pass status requires the host's observed output.
+
+Host disposition: affected-path proof has now passed as recorded above. The build remains separate from main, preserving its package/lock edits. Final independent Claude inspection requires an explicit extension of the two-round limit. No deployment, push or next-slice implementation occurred.
+
+### Standards final follow-up — complete response
+
+Static Standards follow-up: no new material violations found at 5104be34adc5b65a908e076621e23ec3291f0f4a, reviewing bd21152..HEAD and connected execution paths.
+
+- All six coordination-function EXECUTE checks precede lease acquisition; missing privileges produce an allowlisted diagnostic.
+- The handler contract now clearly distinguishes completed work from early cancellation. The shutdown regression checks an actual idempotent effect on success and zero effects on cancellation rejection.
+- Existing heartbeat-failure and timeout guards remain intact.
+- Documentation explicitly acknowledges that shutdown during an in-flight start can consume an attempt without invoking its handler.
+
+No warranted abstraction or duplication finding in this narrow repair.
+
+Limitations: read-only review; I executed no tests. Parent reports the affected27 tests and typecheck/lint/build passed. Independent Claude approval remains outstanding; this review does not replace it.
+
+Final host status: Standards zero material findings; Spec zero residual findings in the final repair delta. Only report/evidence text changed after these reviews. Product/test candidate5104be3 is unchanged. Work is committed on build/slice4 and held pending the final independent gate; main remains824e261 with its original package/lock edits. Next action, if explicitly authorized: one additional fresh Claude inspection of this exact repaired candidate, not another implementation slice.
